@@ -84,6 +84,8 @@ Exit code: `0` ไม่มี `MISSING` และไม่มี `GAP`, `1` ม
 
 ข้อจำกัด: การจับคู่ candidate ยังใช้เลข PR หรือ subject เท่านั้น ถ้า upstream เปลี่ยน subject และไม่มีเลข PR จะถูกนับเป็น `MISSING` (false positive ที่ปลอดภัยกว่าการพลาด)
 
+ข้อเสนอให้ merge `main` เข้า `develop` แทนการ cherry-pick พร้อมรายการจุดที่ `develop` ตั้งใจทำต่าง อยู่ใน [vista.upstream-merge.spec.md](vista.upstream-merge.spec.md)
+
 ## AWS
 ```bash
 docker compose --env-file .env.local -f vista.db.yml up -d
