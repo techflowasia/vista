@@ -152,6 +152,9 @@ while read -r mark sha; do
   printf '%s [%s]%s\n' "$line" "$verdict" "$detail" >> "$tmp/$verdict.txt"
 done < <(git cherry "$target" "$upstream")
 
+# The report is built in a file first and printed at the end, so a closed
+# pipe (e.g. `| head`) only ends `cat`, never a shell builtin's write.
+{
 echo "upstream: $upstream ($(git rev-parse --short "$upstream"))"
 echo "target:   $target ($(git rev-parse --short "$target"))"
 echo "merge-base: $(git rev-parse --short "$(git merge-base "$upstream" "$target")")"
@@ -175,5 +178,7 @@ if [ "$verbose" -eq 1 ] && [ "$same" -gt 0 ]; then
   echo "SAME (identical patch on $target):"
   sed 's/^/  /' "$tmp/same.txt"
 fi
+} > "$tmp/report.txt"
+cat "$tmp/report.txt" 2>/dev/null || true
 
 [ "$missing" -eq 0 ] && [ "$gap" -eq 0 ]
