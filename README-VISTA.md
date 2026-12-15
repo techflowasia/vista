@@ -68,12 +68,21 @@ scripts/check-upstream-sync.sh --verbose   # แสดงรายละเอ�
 | สถานะ | ความหมาย | ต้องทำอะไร |
 |---|---|---|
 | `SAME` | `develop` มีคอมมิตที่ patch เหมือนกัน (เทียบด้วย `git patch-id`) | ไม่ต้องทำ |
-| `PORTED` | patch ไม่ตรง แต่ `develop` มีเลข PR `(#1234)` หรือ subject เดียวกัน มักเป็น cherry-pick ที่แก้ conflict | ดูด้วย `--verbose` ว่าไฟล์ที่ต่างกันสมเหตุสมผล |
-| `MISSING` | `develop` ไม่มีเนื้อหาเทียบเท่า | ตัดสินใจว่าจะ cherry-pick เข้ามาหรือไม่ |
+| `PORTED` | patch ไม่ตรง แต่ `develop` มีเลข PR `(#1234)` หรือ subject เดียวกัน **และเทียบเนื้อหาแล้วเหมือนกันทุกบรรทัด** (ignoring whitespace) มักเป็น cherry-pick ที่แก้ conflict | ไม่ต้องทำ |
+| `DRIFT` | พบบน `develop` แล้ว แต่เวอร์ชันของ `develop` แก้เพิ่มมากกว่าที่ upstream ทำ (มีบรรทัดที่ upstream เพิ่มครบ) | ไม่ต้องทำ ดู `--verbose` ได้ |
+| `GAP` | พบบน `develop` แล้ว แต่เวอร์ชันของ `develop` **ตกบรรทัดที่ upstream เพิ่มไว้** | ต้องตัดสินใจว่าจะ port ส่วนที่ตกหรือไม่ |
+| `MISSING` | `develop` ไม่มีเนื้อหาเทียบเท่าเลย | ตัดสินใจว่าจะ cherry-pick เข้ามาหรือไม่ |
 
-Exit code: `0` ไม่มี `MISSING`, `1` มี `MISSING` อย่างน้อยหนึ่งรายการ, `2` ใช้ผิดหรือ ref/fetch ผิดพลาด จึงนำไปใช้ใน CI หรือ cron ได้ เปลี่ยน branch ที่เทียบด้วย `--upstream <ref>` และ `--target <ref>` (ค่าเริ่มต้น `origin/main` และ `origin/develop`)
+การยืนยัน `PORTED` ไม่ได้ดูแค่เลข PR หรือ subject: สคริปต์เทียบบรรทัดที่แต่ละ patch เพิ่ม/ลบ (`git show` แล้วตัดเฉพาะบรรทัด `+`/`-` และ normalize whitespace) ถ้าเหมือนกันทุกบรรทัดจึงนับเป็น `PORTED` ถ้า `develop` มีครบแต่เพิ่มกว่า → `DRIFT` ถ้า `develop` ตกไป → `GAP`
 
-`PORTED` ตัดสินจากเลข PR หรือ subject เท่านั้น ไม่ได้ยืนยันว่าเนื้อหาเหมือนกัน เช่น `773a2fd7` (#2182) ต่างกันที่ version ของ `packages/@openmaic/generation/package.json` และ `2a5147cf` (#2151) ต่างเล็กน้อยจากการแก้ conflict ทั้งสองกรณีเป็นความต่างที่ตั้งใจ
+Exit code: `0` ไม่มี `MISSING` และไม่มี `GAP`, `1` มี `MISSING` หรือ `GAP` อย่างน้อยหนึ่งรายการ, `2` ใช้ผิดหรือ ref/fetch ผิดพลาด จึงนำไปใช้ใน CI หรือ cron ได้ เปลี่ยน branch ที่เทียบด้วย `--upstream <ref>` และ `--target <ref>` (ค่าเริ่มต้น `origin/main` และ `origin/develop`)
+
+ผลปัจจุบันกับ `origin/main` 09ea0282 และ `origin/develop` 7edf50cd: `SAME: 51  PORTED: 3  DRIFT: 0  GAP: 2  MISSING: 0` โดย `GAP` ทั้งสองรายการเป็นการต่างที่ตั้งใจ
+
+- `773a2fd7` (#2182): `develop` ไม่ bump version ของ `packages/@openmaic/generation/package.json` เพราะ release ต่อจากนั้น (#2209, #2210) bump ไปที่ 0.3.31 แล้ว
+- `2a5147cf` (#2151): `develop` ใช้ hook `afterFirstScene ?? beforeSecondScene` ซึ่งครอบคลุมกว่าของ `main` ที่ใช้ `afterFirstScene` อย่างเดียว และใช้ `ubuntu-latest` ตาม #2171 ที่ถอด pin `ubuntu-24.04` ออกแล้ว
+
+ข้อจำกัด: การจับคู่ candidate ยังใช้เลข PR หรือ subject เท่านั้น ถ้า upstream เปลี่ยน subject และไม่มีเลข PR จะถูกนับเป็น `MISSING` (false positive ที่ปลอดภัยกว่าการพลาด)
 
 ## AWS
 ```bash
