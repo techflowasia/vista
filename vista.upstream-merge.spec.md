@@ -1,6 +1,6 @@
 # Vista: สเปกการ merge `main` เข้า `develop` แทนการ cherry-pick
 
-สถานะ: **ข้อเสนอ** (ยังไม่ได้ลงมือ) · อ้างอิงผลตรวจ `origin/main` `09ea0282` และ `origin/develop` `3e14306b`
+สถานะ: **ดำเนินการแล้ว** ใน [PR #24](https://github.com/techflowasia/vista/pull/24) · `develop` ก่อนและหลัง merge (`24ff580c` → `eabf36f0`) มี tree เดียวกัน `c3ade5d3` และรวมประวัติ `main` ถึง `09ea0282` แล้ว ข้อ 1–5 เป็นบันทึกของรอบนี้ สำหรับรอบใหม่ให้ใช้ข้อ 6
 
 เอกสารนี้กำหนดวิธีทำให้ git รู้ว่าคอมมิตจาก `main` ที่ `develop` มีเนื้อหาเทียบเท่าแล้ว "ถูก merge แล้ว" โดยไม่เปลี่ยนเนื้อหาของ `develop` และกำหนดวิธี sync จาก `main` ต่อจากนี้ เครื่องมือตรวจที่ใช้คือ [`scripts/check-upstream-sync.sh`](scripts/check-upstream-sync.sh) (ดู [README-VISTA.md](README-VISTA.md#ตรวจคอมมิตใหม่จาก-upstream-main--develop))
 
@@ -50,7 +50,7 @@
 
 `-s ours` (strategy) ต่างจาก `-X ours` (option ของ strategy `ort`): `-s ours` ไม่อ่านเนื้อหาจาก `main` เลย ส่วน `-X ours` ยังรวม hunk ที่ไม่ชนเข้ามา
 
-## 5. ขั้นตอน (ทางเลือก A)
+## 5. ขั้นตอนที่ใช้ครั้งเดียวใน PR #24 (ทางเลือก A)
 
 ### 5.1 ตรวจก่อน merge
 
@@ -64,7 +64,7 @@ scripts/check-upstream-sync.sh --fetch --verbose
 
 ```bash
 git switch -c chore/vista-merge-main-YYYYMMDD origin/develop
-git merge -s ours --no-ff origin/main
+git merge -s ours --no-ff 09ea0282665af3ef05e754404812872f46e4a13c
 ```
 
 Commit message ระบุ SHA ของ `main` ที่ merge และอ้างถึงเอกสารนี้ เช่น:
@@ -95,8 +95,8 @@ scripts/check-upstream-sync.sh --target HEAD # ต้องได้ 0 ทุก
 ## 6. นโยบาย sync หลังจากนี้
 
 - **sync ตามรอบ:** เปิด PR ที่ merge `origin/main` เข้า `develop` (merge ปกติ ไม่ใช่ `-s ours`) ถ้าชนให้ใช้ตารางในข้อ 3 และตรวจไฟล์ที่ git รวมให้เองด้วย `git diff --cached origin/develop` ไม่ใช่ดูแค่ไฟล์ที่ชน
-- **`-s ours` ใช้เฉพาะกรณีที่ `develop` มีเนื้อหาครบแล้ว** ตามผลข้อ 5.1 ห้ามใช้เพื่อเลี่ยง conflict ของคอมมิตที่ยังไม่ได้ port
-- **cherry-pick ใช้เฉพาะ hotfix ด่วน:** merge รอบถัดไปจะรวมคอมมิตนั้นให้เอง (patch เหมือนกันจึงไม่ชน)
+- **ห้ามใช้ `-s ours` ในการ sync ตามรอบ** เพราะจะข้ามเนื้อหาทั้งหมดจาก `main`
+- **cherry-pick ใช้เฉพาะ hotfix ด่วน:** ตรวจจุดที่แก้ซ้ำในการ merge รอบถัดไป เพราะอาจเกิด conflict ได้
 - **สคริปต์ตรวจยังใช้ได้:** หลัง merge แล้วจะแสดงเฉพาะคอมมิตที่เข้า `main` หลังจากนั้น `MISSING`/`GAP` ที่เจอเป็นสัญญาณจริง
 - PR ที่ merge `main` เข้า `develop` ห้าม squash หรือ rebase
 
@@ -112,8 +112,8 @@ scripts/check-upstream-sync.sh --target HEAD # ต้องได้ 0 ทุก
 
 ## 8. เกณฑ์ว่าเสร็จ
 
-- [ ] ข้อ 5.1 ผ่าน และแนบผลใน PR
-- [ ] `git diff` ระหว่าง `develop` ก่อนและหลัง merge ว่าง
-- [ ] `git log origin/develop..origin/main` เป็น 0 หลัง PR ถูก merge
-- [ ] `scripts/check-upstream-sync.sh` exit 0
-- [ ] README-VISTA.md เปลี่ยนคำอธิบาย "`develop` รับงานจาก `main` ด้วยการ cherry-pick" เป็นนโยบายในข้อ 6 และอัปเดตผลปัจจุบัน
+- [x] ข้อ 5.1 ผ่าน และแนบผลใน PR #24
+- [x] `git diff 24ff580c eabf36f0` ว่าง
+- [x] `git rev-list --count eabf36f0..09ea0282` เป็น 0
+- [x] `scripts/check-upstream-sync.sh` exit 0 หลัง merge
+- [x] README-VISTA.md ระบุนโยบายในข้อ 6 และผลหลัง PR #24

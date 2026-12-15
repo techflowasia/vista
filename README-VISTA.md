@@ -56,7 +56,7 @@ Image ไม่รัน type check ของ `next build` (Dockerfile ตั้
 
 ## ตรวจคอมมิตใหม่จาก upstream (`main` → `develop`)
 
-`develop` รับงานจาก `main` ด้วยการ cherry-pick ซึ่งเปลี่ยน SHA จึงใช้ `git log develop..main` เทียบตรงๆ ไม่ได้ ให้ใช้สคริปต์นี้แทน:
+แต่ละรอบให้ merge `origin/main` ตามปกติผ่าน PR เข้า `develop` ตรวจทั้ง conflict และไฟล์ที่ Git รวมให้อัตโนมัติ แล้วเลือก **Create a merge commit** เพื่อเก็บประวัติทั้งสองฝั่ง ใช้ cherry-pick เฉพาะ hotfix ด่วน และตรวจ patch ก่อน sync ด้วย:
 
 ```bash
 scripts/check-upstream-sync.sh --fetch     # fetch origin แล้วตรวจ
@@ -77,14 +77,14 @@ scripts/check-upstream-sync.sh --verbose   # แสดงรายละเอ�
 
 Exit code: `0` ไม่มี `MISSING` และไม่มี `GAP`, `1` มี `MISSING` หรือ `GAP` อย่างน้อยหนึ่งรายการ, `2` ใช้ผิดหรือ ref/fetch ผิดพลาด จึงนำไปใช้ใน CI หรือ cron ได้ เปลี่ยน branch ที่เทียบด้วย `--upstream <ref>` และ `--target <ref>` (ค่าเริ่มต้น `origin/main` และ `origin/develop`)
 
-ผลปัจจุบันกับ `origin/main` 09ea0282 และ `origin/develop` 7edf50cd: `SAME: 51  PORTED: 3  DRIFT: 0  GAP: 2  MISSING: 0` โดย `GAP` ทั้งสองรายการเป็นการต่างที่ตั้งใจ
+หลัง [PR #24](https://github.com/techflowasia/vista/pull/24) ที่ `develop` `eabf36f0` มี `main` `09ea0282` เป็น ancestor แล้ว ผลตรวจเป็น 0 ทุกหมวด (exit 0) เพราะไม่มีคอมมิตค้างในประวัติ ความต่างที่ตั้งใจไว้ทั้งสองรายการยังอยู่:
 
 - `773a2fd7` (#2182): `develop` ไม่ bump version ของ `packages/@openmaic/generation/package.json` เพราะ release ต่อจากนั้น (#2209, #2210) bump ไปที่ 0.3.31 แล้ว
 - `2a5147cf` (#2151): `develop` ใช้ hook `afterFirstScene ?? beforeSecondScene` ซึ่งครอบคลุมกว่าของ `main` ที่ใช้ `afterFirstScene` อย่างเดียว และใช้ `ubuntu-latest` ตาม #2171 ที่ถอด pin `ubuntu-24.04` ออกแล้ว
 
 ข้อจำกัด: การจับคู่ candidate ยังใช้เลข PR หรือ subject เท่านั้น ถ้า upstream เปลี่ยน subject และไม่มีเลข PR จะถูกนับเป็น `MISSING` (false positive ที่ปลอดภัยกว่าการพลาด)
 
-ข้อเสนอให้ merge `main` เข้า `develop` แทนการ cherry-pick พร้อมรายการจุดที่ `develop` ตั้งใจทำต่าง อยู่ใน [vista.upstream-merge.spec.md](vista.upstream-merge.spec.md)
+ดู [เหตุผลและนโยบาย sync](vista.upstream-merge.spec.md) โดย `-s ours` ใช้บันทึกประวัติเฉพาะรอบ #24 เท่านั้น
 
 ## AWS
 ```bash
