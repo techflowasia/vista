@@ -54,6 +54,26 @@ Image จะถูก push เป็น `ghcr.io/techflowasia/vista-app:<version
 
 Image ไม่รัน type check ของ `next build` (Dockerfile ตั้ง `NEXT_SKIP_TYPECHECK=1`) เพราะใช้ memory มากเกินไปใน VM นี้ ให้ปล่อย image จาก commit ที่ผ่าน CI (`tsc --noEmit`) แล้วเท่านั้น
 
+## ตรวจคอมมิตใหม่จาก upstream (`main` → `develop`)
+
+`develop` รับงานจาก `main` ด้วยการ cherry-pick ซึ่งเปลี่ยน SHA จึงใช้ `git log develop..main` เทียบตรงๆ ไม่ได้ ให้ใช้สคริปต์นี้แทน:
+
+```bash
+scripts/check-upstream-sync.sh --fetch     # fetch origin แล้วตรวจ
+scripts/check-upstream-sync.sh --verbose   # แสดงรายละเอียดของ PORTED และ SAME
+```
+
+สคริปต์จัดกลุ่มทุกคอมมิตของ `origin/main` (ไม่รวม merge commit) ที่ไม่อยู่ใน `origin/develop`:
+
+| สถานะ | ความหมาย | ต้องทำอะไร |
+|---|---|---|
+| `SAME` | `develop` มีคอมมิตที่ patch เหมือนกัน (เทียบด้วย `git patch-id`) | ไม่ต้องทำ |
+| `PORTED` | patch ไม่ตรง แต่ `develop` มีเลข PR `(#1234)` หรือ subject เดียวกัน มักเป็น cherry-pick ที่แก้ conflict | ดูด้วย `--verbose` ว่าไฟล์ที่ต่างกันสมเหตุสมผล |
+| `MISSING` | `develop` ไม่มีเนื้อหาเทียบเท่า | ตัดสินใจว่าจะ cherry-pick เข้ามาหรือไม่ |
+
+Exit code: `0` ไม่มี `MISSING`, `1` มี `MISSING` อย่างน้อยหนึ่งรายการ, `2` ใช้ผิดหรือ ref/fetch ผิดพลาด จึงนำไปใช้ใน CI หรือ cron ได้ เปลี่ยน branch ที่เทียบด้วย `--upstream <ref>` และ `--target <ref>` (ค่าเริ่มต้น `origin/main` และ `origin/develop`)
+
+`PORTED` ตัดสินจากเลข PR หรือ subject เท่านั้น ไม่ได้ยืนยันว่าเนื้อหาเหมือนกัน เช่น `773a2fd7` (#2182) ต่างกันที่ version ของ `packages/@openmaic/generation/package.json` และ `2a5147cf` (#2151) ต่างเล็กน้อยจากการแก้ conflict ทั้งสองกรณีเป็นความต่างที่ตั้งใจ
 
 ## AWS
 ```bash
