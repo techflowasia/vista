@@ -388,6 +388,10 @@ test('installed sample opens in the normal classroom and preserves progress afte
   await expect(page.getByTestId('pbl-workspace-frame')).toHaveAttribute('data-expanded', 'true');
   await expect(page.getByRole('button', { name: 'Learning report', exact: true })).toHaveCount(0);
   await expect(page.getByText('1/7', { exact: true }).first()).toBeVisible();
+  const startLearning = page.getByRole('button', { name: 'Start learning', exact: true });
+  await expect(startLearning).toBeEnabled();
+  expect(calls.filter((c) => c.type === 'begin')).toHaveLength(0);
+  await startLearning.click();
   await expect(page.getByText('Welcome to your greeting project.', { exact: true })).toBeVisible();
   for (const name of ['The project', 'This milestone', 'How learning works'])
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -415,6 +419,32 @@ test('installed sample opens in the normal classroom and preserves progress afte
   await expect(page.getByRole('button', { name: 'Retry project setup', exact: true })).toHaveCount(
     0,
   );
+  await test.step('an unchanged message draft reflows as the conversation narrows and widens', async () => {
+    const originalViewport = page.viewportSize()!;
+    const composer = page.getByRole('textbox', { name: 'Your message' });
+    const draft = 'I will write an example greeting and check it against several names. '.repeat(3);
+    const height = () => composer.evaluate((field) => field.clientHeight);
+
+    await page.setViewportSize({ width: 1200, height: originalViewport.height });
+    await composer.fill(draft);
+    await expect.poll(height).toBeGreaterThan(52);
+    const wideHeight = await height();
+
+    await page.setViewportSize({ width: 960, height: originalViewport.height });
+    await expect.poll(height).toBeGreaterThan(wideHeight);
+    expect(await composer.evaluate((field) => field.scrollHeight)).toBe(await height());
+
+    await page.setViewportSize({ width: 1200, height: originalViewport.height });
+    await expect.poll(height).toBe(wideHeight);
+    await expect(composer).toHaveValue(draft);
+
+    await composer.fill(draft.repeat(10));
+    await expect.poll(height).toBe(160);
+    expect(await composer.evaluate((field) => field.scrollHeight)).toBeGreaterThan(160);
+    await composer.fill('');
+    await expect.poll(height).toBe(52);
+    await page.setViewportSize(originalViewport);
+  });
   // Read-only Monaco model switches and server value refreshes are not learner edits.
   await expect(page.getByRole('button', { name: 'Reload file', exact: true })).toBeEnabled();
   let releaseRead!: () => void;
@@ -962,6 +992,9 @@ test('installed sample opens in the normal classroom and preserves progress afte
   };
   view.revision++;
   await page.getByRole('button', { name: 'Refresh progress', exact: true }).click();
+  // Refresh is outside the drawer; reopen it to inspect the refreshed build.
+  await expect(taskDetails).toHaveCount(0);
+  await page.getByRole('button', { name: /^Current task$/ }).click();
   await expect(page.getByTestId('pbl-build-status').locator('.animate-spin')).toHaveCount(1);
   await page.getByRole('button', { name: 'Close task details', exact: true }).click();
   await expect(page.locator('.pbl-task-dock [data-action="compile"] .animate-spin')).toHaveCount(1);
@@ -1054,11 +1087,12 @@ test('installed sample opens in the normal classroom and preserves progress afte
     page.getByText('1/2 correct. Review your answers and try again.', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Continue(?: to|$)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Submitted', exact: true })).toBeDisabled();
   await page.getByRole('radio', { name: 'Returns a value' }).check();
   await expect(
     page.getByText('Selection changed. Submit again to update feedback.', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Submit answers' }).click();
+  await page.getByRole('button', { name: 'Submit changes', exact: true }).click();
   await expect(
     page.getByText('Quiz passed: 2/2 correct. You can continue.', { exact: true }),
   ).toBeVisible();

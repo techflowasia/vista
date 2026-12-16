@@ -18,7 +18,11 @@ vi.mock('@/lib/legacy-browser-import', () => ({
   resumeLegacyBrowserImportAfterAccess: legacyImport.resume,
 }));
 
-import { AccessCodeGuard, requestAccessCode } from '@/components/access-code-guard';
+import {
+  AccessCodeGuard,
+  requestAccessCode,
+  useAccessCodeGateOpen,
+} from '@/components/access-code-guard';
 import { useGenerationRun } from '@/lib/generation-run-client/use-generation-run';
 import { snapshot } from '../generation-run-client/fixtures';
 
@@ -213,4 +217,54 @@ it('resumes following the same run after a 401 and access-code success without r
   expect(fetchMock).toHaveBeenCalledTimes(3);
   await act(async () => root.unmount());
   expect(mounts.cleanups).toBe(2);
+});
+
+/** Records what the page under the guard reads from the gate, render by render. */
+function renderGateReader() {
+  const seen: boolean[] = [];
+  function Reader() {
+    seen.push(useAccessCodeGateOpen());
+    return null;
+  }
+  const root = createRoot(host);
+  return {
+    root,
+    seen,
+    render: () => root.render(createElement(AccessCodeGuard, null, createElement(Reader))),
+  };
+}
+
+it('keeps the gate closed for the page until the access code is accepted', async () => {
+  stubStatus({ enabled: true, authenticated: false });
+  const { root, seen, render } = renderGateReader();
+  await act(async () => render());
+  // Closed while the status is loading and while the code is owed: a first-run
+  // tour started now would take the focus the access-code input needs.
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((open) => !open)).toBe(true);
+
+  await act(async () => modal.onSuccess!());
+  expect(seen.at(-1)).toBe(true);
+  await act(async () => root.unmount());
+});
+
+it('opens the gate once the status says no code is required', async () => {
+  stubStatus({ enabled: false, authenticated: false });
+  const { root, seen, render } = renderGateReader();
+  await act(async () => render());
+  expect(seen[0]).toBe(false); // still asking
+  expect(seen.at(-1)).toBe(true);
+  await act(async () => root.unmount());
+});
+
+it('reads as open outside a guard', async () => {
+  const seen: boolean[] = [];
+  function Reader() {
+    seen.push(useAccessCodeGateOpen());
+    return null;
+  }
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(Reader)));
+  expect(seen).toEqual([true]);
+  await act(async () => root.unmount());
 });

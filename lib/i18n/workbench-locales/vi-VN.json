@@ -22,7 +22,8 @@
     "waiting": "Đang xử lý",
     "emptyTitle": "Bắt đầu một cuộc trò chuyện",
     "emptyHint": "Hãy mô tả thay đổi bạn muốn, hoặc dùng @ để chỉ một lớp học",
-    "copyReply": "Copy Agent reply"
+    "copyReply": "Sao chép câu trả lời",
+    "copied": "Đã sao chép"
   },
   "question": {
     "waiting": "Đang chờ bạn trả lời",
@@ -34,10 +35,16 @@
     "placeholder": "Viết câu trả lời của bạn",
     "confirm": "Xác nhận",
     "submit": "Gửi",
-    "dismiss": "Bỏ qua",
+    "dismiss": "Thu gọn",
     "inFormBelow": "Hãy trả lời trong biểu mẫu bên dưới",
     "inPreview": "Trả lời trong bản xem trước",
-    "multiAnswerSeparator": ", "
+    "multiAnswerSeparator": ", ",
+    "recommended": "Đề xuất",
+    "autoConfirm": "Tự động xác nhận",
+    "autoConfirmed": "Đã tự chọn phương án đề xuất — bạn có thể đổi bất cứ lúc nào",
+    "showDetails": "Xem thêm",
+    "hideDetails": "Thu gọn",
+    "orAnswerInChat": "Bạn cũng có thể trả lời ngay trong cuộc trò chuyện"
   },
   "material": {
     "maxSelected": "Mỗi lần chỉ chọn được tối đa {{count}} tài liệu",
@@ -48,7 +55,9 @@
     "fileTooLargeWithLimit": "Tệp quá lớn. Vui lòng chọn tệp không vượt quá {{limit}} MB.",
     "unsupportedType": "Loại tệp không được hỗ trợ. Vui lòng chọn tệp được hỗ trợ.",
     "quotaExceeded": "Đã đạt giới hạn tải tài liệu lên.",
-    "storageFull": "Dung lượng lưu trữ đã đầy. Không thể tải tài liệu này lên."
+    "storageFull": "Dung lượng lưu trữ đã đầy. Không thể tải tài liệu này lên.",
+    "uploadFailedShort": "Tải lên thất bại",
+    "retryFailed": "Không thể phân tích lại. Vui lòng thử lại."
   },
   "skill": {
     "listFailed": "Không tải được danh sách skill",
@@ -129,6 +138,14 @@
     "steerQueued": "Agent sẽ trả lời sau khi xong bước hiện tại",
     "runFailed": "Lượt dựng này đã thất bại",
     "retryHint": "Gửi thêm một tin nhắn để thử lại",
+    "retryOrNewChatHint": "Gửi thêm một tin nhắn để thử lại, hoặc bắt đầu cuộc trò chuyện mới nếu vẫn thất bại",
+    "contextCompacted": "Các tin nhắn trước đó đã được tóm tắt để tiếp tục cuộc trò chuyện này",
+    "contextCompactedMeta": "Ngữ cảnh: {{messagesBefore}} → {{messagesAfter}} tin nhắn · khoảng {{tokensBefore}} → {{tokensAfter}} token",
+    "contextSummaryFailed": "Cuộc trò chuyện này đã chạm giới hạn ngữ cảnh và việc tóm tắt các tin nhắn trước đó thất bại, nên lượt này đã dừng",
+    "contextStillTooLarge": "Cuộc trò chuyện này vượt quá giới hạn ngữ cảnh của mô hình",
+    "contextNoBoundary": "Một tin nhắn hoặc tệp đính kèm quá lớn so với giới hạn ngữ cảnh của mô hình",
+    "shortenOrNewChatHint": "Hãy rút gọn tin nhắn hoặc tệp đính kèm, hoặc bắt đầu cuộc trò chuyện mới",
+    "contextBudgetInvalid": "Ngân sách ngữ cảnh của mô hình hiện tại bị cấu hình sai. Lượt này đã dừng.",
     "stopped": "Lượt dựng này đã dừng",
     "workerInterrupted": "Bị ngắt do worker khởi động lại. Lần gọi này không có kết quả; agent sẽ gọi lại nếu cần.",
     "userStopped": "Bị ngắt do dừng. Lần gọi này không có kết quả."
@@ -139,9 +156,7 @@
     "listSeparator": ", ",
     "group": {
       "tools": "{{count}} lần gọi tool",
-      "skills": "{{count}} skill",
-      "running": "Đang chạy",
-      "error": "Có lỗi",
+      "failed": "{{count}} thất bại",
       "done": "Hoàn tất"
     },
     "section": {

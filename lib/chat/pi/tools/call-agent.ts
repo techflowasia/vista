@@ -1,3 +1,10 @@
+import {
+  listClassroomSkills,
+  availableSkillsPromptBlock,
+  createNativeSkillReadTool,
+} from '@/lib/server/agent-runtime/skills';
+import { createChildTailStateTransform } from '../child-tail-state';
+import type { WhiteboardPreview } from '@/lib/chat/pi/whiteboard-preview';
 import { formatChildResult } from './child-result';
 import { createAbortableSend } from '../send';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
@@ -21,6 +28,7 @@ import type { ThinkingConfig } from '@/lib/types/provider';
 import type { ChildRuntimeMode } from '../child-runtime';
 import type { DirectorSceneEvidenceMetadata } from './read-scene';
 import { buildNativeWebSearchTool, type NativeWebSearchConfig } from './web-search';
+import type { ClassroomFetchUrlOptions } from '@/lib/server/agent-runtime/fetch-url';
 import type { ParsedAction, StatelessChatRequest } from '@/lib/types/chat';
 import {
   buildChildPrompt,
@@ -555,6 +563,8 @@ export function buildCallAgentTool(opts: {
   agentConfigs: AgentConfig[];
   send: SendEvent;
   languageModel: LanguageModel;
+  supportsToolImages?: boolean;
+  whiteboardPreview?: WhiteboardPreview;
   streamFnFactory?: PiStreamFnFactory;
   onAgentDone: (summary: AgentTurnSummary, outcome?: AgentTurnOutcome) => void;
   onActionDone: (record?: WhiteboardActionRecord) => void;
@@ -567,6 +577,8 @@ export function buildCallAgentTool(opts: {
   childRuntimeMode?: ChildRuntimeMode;
   enableNativeChildSpotlight?: boolean;
   nativeWebSearchConfig?: NativeWebSearchConfig;
+  /** Reader and workspace resolved for this request's Native Children. */
+  nativeWebFetch?: ClassroomFetchUrlOptions;
   nativeWhiteboardService?: WhiteboardRuntimeService;
   nativeWhiteboardStageId?: string;
   nativeWhiteboardLearnerKey?: string;
@@ -708,6 +720,12 @@ export function buildCallAgentTool(opts: {
 
         const childRuntimeMode = opts.childRuntimeMode ?? 'legacy';
         if (childRuntimeMode === 'native') {
+          const isExplainer =
+            agent.role === 'teacher' ||
+            (agent.role === 'assistant' &&
+              !opts.agentConfigs.some((candidate) => candidate.role === 'teacher'));
+          const classroomSkills = isExplainer ? await listClassroomSkills() : [];
+          const activatedSkills: string[] = [];
           const spotlightTargets = new Set(spotlightElementIds);
           const spotlightEnabled = Boolean(
             opts.enableNativeChildSpotlight &&
@@ -715,6 +733,13 @@ export function buildCallAgentTool(opts: {
             spotlightTargets.size > 0,
           );
           const nativeTools: AgentTool[] = [
+            ...(classroomSkills.length
+              ? [
+                  createNativeSkillReadTool(classroomSkills, (skill) => {
+                    if (!activatedSkills.includes(skill.name)) activatedSkills.push(skill.name);
+                  }),
+                ]
+              : []),
             ...(spotlightEnabled
               ? [
                   buildNativeSpotlightTool({
@@ -739,8 +764,32 @@ export function buildCallAgentTool(opts: {
                     opts.requestStartManualVisibilityRevision ?? 0,
                 })
               : []),
+          ];
+          const webTools: AgentTool[] = [
             buildNativeWebSearchTool({ config: opts.nativeWebSearchConfig }),
           ];
+          if (opts.nativeWebFetch) {
+            const { buildFetchUrlTool } = await import('@/lib/server/agent-runtime/fetch-url');
+            webTools.push(buildFetchUrlTool(opts.nativeWebFetch));
+          }
+          for (const tool of webTools) {
+            nativeTools.push({
+              ...tool,
+              async execute(actionId, params, signal, onUpdate) {
+                await send({
+                  type: 'action',
+                  data: {
+                    actionId,
+                    actionName: tool.name,
+                    params: {},
+                    agentId: agent.id,
+                    messageId,
+                  },
+                });
+                return tool.execute(actionId, params, signal, onUpdate);
+              },
+            });
+          }
           const availableToolNames = nativeTools.map((tool) => tool.name);
           const sanitizeNativeDelta = createVisibleSpeechDeltaSanitizer();
           const nativeResult = await runNativeChild({
@@ -748,25 +797,37 @@ export function buildCallAgentTool(opts: {
               {
                 languageModel: opts.languageModel,
                 source: 'pi-chat-native-child',
+                supportsToolImages: opts.supportsToolImages,
+                includeUserImages: opts.supportsToolImages === true,
                 thinkingConfig: opts.thinkingConfig,
                 maxOutputTokens: opts.maxOutputTokens,
                 abortSignal: childAbort.signal,
               },
               agent,
             ),
-            systemPrompt: buildNativeChildPrompt(
-              opts.body,
-              agent,
-              opts.getAgentResponses(),
-              availableToolNames,
-              capturedScene,
-            ),
+            systemPrompt:
+              buildNativeChildPrompt(
+                opts.body,
+                agent,
+                opts.getAgentResponses(),
+                availableToolNames,
+                capturedScene,
+              ) +
+              '\n' +
+              availableSkillsPromptBlock(classroomSkills),
             prompt: buildNativeChildTurnPrompt(params.instruction, agent.role, {
               scene: sceneEvidence?.content,
               element: elementReferenceEvidence?.content,
               spotlightElementIds,
             }),
             tools: nativeTools,
+            transformContext: availableToolNames.includes('wb_read')
+              ? createChildTailStateTransform({
+                  preview: opts.whiteboardPreview,
+                  service: opts.nativeWhiteboardService,
+                  stageId: opts.nativeWhiteboardStageId,
+                })
+              : undefined,
             allowedToolNames: new Set(availableToolNames),
             history: toHistoryMessages(opts.body.messages),
             abortSignal: childAbort.signal,
@@ -836,6 +897,8 @@ export function buildCallAgentTool(opts: {
               runtimeMode: childRuntimeMode,
               availableToolNames,
               nativeChildRun: nativeResult,
+              availableSkills: classroomSkills.map((skill) => skill.name),
+              activatedSkills,
               ...(sceneEvidence ? { sceneEvidence: sceneEvidence.metadata } : {}),
               ...(elementReferenceEvidence?.metadata
                 ? {

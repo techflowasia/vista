@@ -1,18 +1,11 @@
 'use client';
 import { parseFileReference, type FileReference } from '@/lib/pbl/v3/file-reference';
 import { hasTaskDrawer, TASK_DRAWER_LINK } from '@/lib/pbl/v3/presentation';
-import { useState, type MouseEvent } from 'react';
-import {
-  Check,
-  Copy,
-  Route,
-  Code2,
-  GraduationCap,
-  ListChecks,
-  MessageSquareText,
-} from 'lucide-react';
+import type { MouseEvent, ReactNode } from 'react';
+import { Route, Code2, GraduationCap, ListChecks, MessageSquareText } from 'lucide-react';
 import { TextBlock } from '@/components/workbench/chat/text-block';
 import { ThinkingBlock } from '@/components/workbench/chat/thinking-block';
+import { ReplyCopyButton } from './reply-copy-button';
 import { WaitingBar } from '@/components/workbench/chat/waiting-bar';
 import { ToolActivity } from './tool-activity';
 import { ConversationHistory } from './conversation-history';
@@ -59,7 +52,6 @@ function AgentTurn({
   onOpenReport?: () => void;
 }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
   const role = entry.speaker === 'user' ? 'mentor' : entry.speaker;
   const Icon = icons[role];
   // Keep the turn visibly alive between text blocks and after completed tools.
@@ -145,21 +137,7 @@ function AgentTurn({
           </p>
         )}
       </div>
-      {copyText && (
-        <button
-          type="button"
-          className="rounded p-1 text-muted-foreground opacity-0 hover:text-foreground group-hover/turn:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
-          aria-label={t('workbench.chat.copyReply')}
-          onClick={() => {
-            void navigator.clipboard
-              .writeText(copyText)
-              .then(() => setCopied(true))
-              .catch(() => setCopied(false));
-          }}
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </button>
-      )}
+      {copyText && <ReplyCopyButton text={copyText} />}
     </article>
   );
 }
@@ -189,6 +167,7 @@ function ConversationEntry({
   ) : entry.speaker === 'user' ? (
     <UserBubble
       key={entry.id}
+      tone="primary"
       text={entry.parts.flatMap((p) => (p.kind === 'text' ? [p.text] : [])).join('\n')}
     />
   ) : (
@@ -201,18 +180,22 @@ export function LearningConversation({
   requesting = false,
   modalActive = false,
   pendingMessage = null,
+  waitingToStart = false,
   onOpenFile,
   onOpenReport,
   onOpenTask,
+  overview,
 }: {
   view: LearningView;
   onOpenReport?: () => void;
   onOpenFile?: (reference: FileReference) => void;
   onOpenTask?: () => void;
+  overview?: ReactNode;
   sent: number;
   requesting?: boolean;
   modalActive?: boolean;
   pendingMessage?: LearningConversationEntry | null;
+  waitingToStart?: boolean;
 }) {
   const { t } = useI18n();
   const entries: LearningConversationEntry[] =
@@ -246,9 +229,22 @@ export function LearningConversation({
     }
   };
   const placeholder = (requesting || view.busy) && !entries.some((e) => e.status === 'running');
+  if (waitingToStart) {
+    // An ordinary reading pane: no tail observer runs before the learner starts.
+    return (
+      <div
+        className="min-h-0 flex-1 overflow-y-auto p-4"
+        data-testid="pbl-project-start"
+        tabIndex={0}
+      >
+        {overview}
+      </div>
+    );
+  }
   return (
     <ConversationViewport
       key={view.id}
+      header={overview}
       sent={sent}
       hidden={modalActive}
       generating={requesting || view.busy || entries.some((entry) => entry.status === 'running')}
@@ -257,6 +253,7 @@ export function LearningConversation({
       <ConversationHistory
         id={view.id}
         sources={view.conversationHistory ?? []}
+        milestones={view.milestones}
         renderEntry={(entry, dismiss) => (
           <div onClick={(event) => openReference(event, dismiss)}>
             <ConversationEntry
@@ -278,7 +275,7 @@ export function LearningConversation({
           {t('pblV3.conversationLimited')}
         </p>
       )}
-      {!entries.length && !view.busy && (
+      {!entries.length && !view.busy && !requesting && (
         <p className="text-sm text-muted-foreground">{t('pblV3.journey.startConversation')}</p>
       )}
       {entries.map((entry) => (
