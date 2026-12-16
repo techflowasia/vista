@@ -26,7 +26,6 @@
     "examplesLabel": "Try an example",
     "examplePython": "Learn Python from scratch",
     "exampleFourier": "Explain the Fourier transform with intuitive examples",
-    "desktopOnly": "Please use a computer for the editor and Pro mode.",
     "slogan": "Visual Intelligence & Study Teaching Agent",
     "greetingWithName": "Hi, {{name}}"
   },
@@ -89,6 +88,7 @@
     "exportFailed": "Export failed",
     "classroomZip": "Export Classroom ZIP",
     "classroomZipDesc": "Course structure + media files",
+    "viewerCopyHint": "Want an editable copy? Download it with “{{zip}}”, then use “{{importLabel}}” in {{courses}}.",
     "html": "Export as HTML",
     "htmlDesc": "Single offline file that plays on its own",
     "htmlWithNarration": "With narration and video",
@@ -113,6 +113,7 @@
       "emptyClassroom": "This classroom has no scenes.",
       "unsupportedScene": "This scene isn't available in the offline export.",
       "interactiveTitle": "Interactive scene",
+      "interactiveMoreBelow": "More below",
       "videoUnavailable": "Video isn't included in the offline export",
       "quizSubmit": "Submit",
       "quizRetry": "Try again",
@@ -166,6 +167,9 @@
     "videoQueueFull": "The render queue is busy. Please try again shortly.",
     "videoRenderInProgress": "A render is already in progress. Please try again shortly.",
     "videoTooLarge": "The export archive exceeds the service's size limit.",
+    "videoUploading": "Uploading video project...",
+    "videoQueued": "Waiting in render queue...",
+    "videoQueuePosition": "In queue, position {{position}}",
     "videoWarnings": "{{assets}} asset(s) missing and {{diagnostics}} issue(s) in the export report.",
     "videoMp4Success": "Video rendered",
     "videoServiceUnavailable": "Render service not configured — downloaded the project ZIP for local rendering.",
@@ -271,6 +275,7 @@
       "title": "This interactive failed to run",
       "dismiss": "Dismiss"
     },
+    "interactiveMoreBelow": "More below",
     "tabs": {
       "lecture": "Notes",
       "chat": "Chat"
@@ -347,15 +352,27 @@
     "confirmSwitchTitle": "Switch Scene",
     "confirmSwitchMessage": "A topic is currently in progress. Switching scenes will end the current topic. Are you sure?",
     "generatingNextPage": "Scene is being generated, please wait...",
-    "courseComplete": "Course complete",
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit Fullscreen",
     "editCourse": "Edit course",
     "doneEditing": "Done editing",
-    "proModeDisabledHint": "Editing isn't available on this page — open a course slide to edit with Pro mode."
+    "editDisabledHint": "Editing isn't available on this page — open a course slide to edit it.",
+    "editToggle": "Edit",
+    "openInWorkspace": "Open in workspace",
+    "openInWorkspaceHint": "Open in the workspace, to keep working on this course in a conversation",
+    "makeOwnCourse": "Make your own course",
+    "makeOwnCourseHint": "Start your own course in the workbench",
+    "dock": {
+      "collapse": "Collapse the dock",
+      "expand": "Expand the dock",
+      "resize": "Resize the dock"
+    },
+    "chatPanel": {
+      "expand": "Show conversation panel",
+      "collapse": "Hide conversation panel"
+    }
   },
   "edit": {
-    "proMode": "Pro",
     "undo": "Undo",
     "redo": "Redo",
     "courseHistory": {
@@ -583,7 +600,19 @@
       "whiteboardLatex": "Formula",
       "whiteboardTable": "Table",
       "action": "Action",
-      "discussion": "Discussion"
+      "discussion": "Discussion",
+      "playVideo": "Play video",
+      "whiteboardChart": "Whiteboard chart",
+      "whiteboardLine": "Whiteboard line",
+      "whiteboardClear": "Clear whiteboard",
+      "whiteboardDelete": "Remove from whiteboard",
+      "whiteboardClose": "Close whiteboard",
+      "whiteboardCode": "Code block",
+      "whiteboardEditCode": "Edit code",
+      "widgetHighlight": "Highlight in activity",
+      "widgetSetState": "Set activity state",
+      "widgetAnnotation": "Annotate activity",
+      "widgetReveal": "Reveal in activity"
     },
     "element": {
       "toolbar": "Element toolbar",
@@ -648,12 +677,6 @@
     "timeline": {
       "title": "Narration script",
       "regenAllTts": "Regenerate all voiceover",
-      "voiceAll": "Voice all",
-      "counts": "{{speech}} narration · {{cue}} cues",
-      "panLeft": "Pan left",
-      "panRight": "Pan right",
-      "collapseAxis": "Collapse to axis",
-      "expandTrack": "Expand track",
       "emptyHint": "Drag actions onto the axis to start, or let MAIC Agent generate narration.",
       "speechPlaceholder": "Enter this narration line…",
       "reorder": "Drag to reorder",
@@ -665,13 +688,15 @@
       "fieldElement": "Element",
       "fieldContent": "Content",
       "addDiscussionExists": "Only one discussion per scene",
-      "discussionTerminal": "END",
       "discussionTerminalHint": "A discussion stays at the end of the scene (one per scene)",
-      "discussionTopicPlaceholder": "Discussion topic (required)",
-      "discussionPromptPlaceholder": "Guidance prompt (optional)",
+      "discussionTopicPlaceholder": "Required",
+      "discussionPromptPlaceholder": "Optional",
+      "discussionTopicLabel": "Discussion topic",
+      "discussionPromptLabel": "Guidance prompt",
       "discussionAgent": "Initiator",
       "discussionAgentUnset": "Unspecified",
-      "addAction": "Add action"
+      "addAction": "Add action",
+      "fieldState": "State"
     },
     "picker": {
       "title": "Insert action",
@@ -755,8 +780,7 @@
       "moveDown": "Move down",
       "removeFromClass": "Remove from class",
       "aiClassmates": "AI classmates · {{count}}",
-      "addRole": "Add role",
-      "shortTitle": "Roster"
+      "addRole": "Add role"
     },
     "elementRef": {
       "remove": "Remove reference {{label}}",
@@ -767,21 +791,6 @@
     "dock": {
       "elementRefHint": "Element references — pick elements to send with your next message",
       "globalTools": "Global tools"
-    }
-  },
-  "classroomComplete": {
-    "title": "Course complete",
-    "trailLabels": {
-      "slide": "pages",
-      "quiz": "quizzes",
-      "interactive": "interactives",
-      "pbl": "projects"
-    },
-    "quizScoreLabel": "{{correct}} / {{total}} correct",
-    "encouragement": {
-      "high": "Outstanding — you nailed it.",
-      "mid": "Solid work — keep it up.",
-      "low": "A good start — review and try again."
     }
   },
   "whiteboard": {
@@ -799,7 +808,11 @@
     "restore": "Restore",
     "noHistory": "No history yet",
     "restored": "Whiteboard restored",
-    "elementCount": "{{count}} elements"
+    "elementCount": "{{count}} elements",
+    "mobileEmpty": "No board notes yet",
+    "mobileEmptyHint": "Derivations, formulas and diagrams the teacher adds will appear here",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "quiz": {
     "title": "Quiz",
@@ -1095,6 +1108,7 @@
     "rename": "Rename",
     "renamePlaceholder": "Enter classroom name",
     "renameFailed": "Failed to rename classroom",
+    "saveRefused": "Your changes weren't saved: you don't have permission to edit this course.",
     "searchPlaceholder": "Search courses...",
     "searchAriaLabel": "Search courses",
     "clearSearch": "Clear",
@@ -1440,6 +1454,8 @@
     "providerMiniMaxTTS": "MiniMax TTS",
     "providerXiaomiTTS": "Xiaomi MiMo TTS",
     "providerXiaomiASR": "Xiaomi MiMo ASR",
+    "providerDeepSeekTTS": "DeepSeek TTS",
+    "providerDeepSeekASR": "DeepSeek ASR",
     "providerGoogleTTS": "Google Gemini TTS",
     "providerLemonadeTTS": "Lemonade TTS (Local)",
     "providerBrowserNativeTTS": "Browser Native TTS",
@@ -1485,6 +1501,8 @@
     "qwenCloneUploadShort": "Upload",
     "qwenCloneRefAudioHint": "Use a clean 5–60 second voice sample (10–20 seconds recommended). Audio is converted to 24 kHz mono PCM WAV.",
     "qwenCloneMigrationHint": "This saved voice needs to be cloned again. Upload its reference audio in voice settings.",
+    "qwenCloneNeedsReclone": "Needs re-clone",
+    "qwenCloneRecloneRequired": "Incompatible with the current cloning model. Upload its reference audio again to re-clone it.",
     "qwenCloneSaved": "Qwen cloned voice registered and saved",
     "qwenCloneSaveFailed": "Failed to register the Qwen cloned voice",
     "qwenCloneUnsupported": "Recording is not supported in this browser; upload an audio file instead.",
@@ -1826,6 +1844,9 @@
       "title": "Token Plan Setup",
       "desc": "Pick your token plan provider and enter the key — it auto-configures every adapted modality (LLM/image/video/speech/web search/web fetch).",
       "selectPlan": "Select Provider",
+      "region": "Region",
+      "regionHintDomestic": "For accounts on the mainland China site",
+      "regionHintInternational": "For accounts on the international site",
       "apiKey": "API Key",
       "updateKey": "Update key",
       "modelsCount": "{{n}} models",
@@ -1851,6 +1872,8 @@
       "capVideo": "Video generation",
       "capWebSearch": "Web search",
       "capWebFetch": "Web fetch",
+      "capAsr": "Speech recognition",
+      "capDocument": "Document parsing",
       "saved": "Connection settings saved",
       "stageInteractive": "Interactive",
       "stageSlide": "Slides",
@@ -1963,6 +1986,10 @@
     "mineruSelfHostFormatsNote": "PDF and image parsing require the mineru[pipeline] or mineru[core] extras on your MinerU server. Lightweight mineru-api installs may only handle Office documents.",
     "modelId": "Model ID",
     "modelIdPlaceholder": "e.g., gpt-4o",
+    "contextWindowTokens": "Context window (tokens)",
+    "contextWindowTokensPlaceholder": "e.g., 1000000",
+    "contextWindowHint": "Optional. Applies only to models the built-in catalogue does not know; compaction and the context budget check plan with it. Leave empty for the default.",
+    "contextWindowInvalid": "Enter a positive whole number of tokens, or leave it empty.",
     "modelSelectedViaVoice": "Model is determined by voice selection",
     "modelServices": {
       "configured": "Configured",
@@ -1996,7 +2023,7 @@
       "international": "International"
     },
     "providerName": "Name",
-    "providerNamePlaceholder": "e.g., My OpenAI Proxy",
+    "providerNamePlaceholder": "e.g., my-relay",
     "providers": "LLM",
     "requestUrl": "Request URL",
     "reset": "Reset",
@@ -2043,10 +2070,11 @@
       "showKey": "Show key",
       "hideKey": "Hide key",
       "inUse": "In use",
-      "modelFromCatalogue": "The model's name, capabilities and context window come from the built-in catalogue.",
+      "modelFromCatalogue": "The model's name and capabilities come from the built-in catalogue.",
       "modelWhenInUse": "Used once this service is selected in Course Model Config.",
       "planServer": "Configured by the server",
       "providerIdHint": "Saved as \"{{id}}\"",
+      "providerNameNeedsLatin": "The name needs at least one letter a–z or digit to be saved as an id.",
       "openaiCompatible": "OpenAI-compatible",
       "notNarration": "This service is not the workspace's narration.",
       "useForNarration": "Use for narration",
@@ -2181,6 +2209,10 @@
         "webFetch": {
           "name": "Web Fetch",
           "desc": "Lets the agent read web pages approved in the session."
+        },
+        "materialChapters": {
+          "name": "Chapter recognition",
+          "desc": "Identifies chapters and sections in long documents."
         }
       },
       "source": {
@@ -2196,7 +2228,9 @@
           "search": "Search",
           "fetch": "Fetch",
           "image": "Image",
-          "video": "Video"
+          "video": "Video",
+          "parse": "Parse",
+          "chapters": "Chapters"
         }
       },
       "empty": {
@@ -2231,7 +2265,9 @@
     "webFetchSettings": "Web Fetch",
     "webFetchHint": "Choose how web pages are read. Hosted readers receive session-approved public URLs. Results remain untrusted, and failures do not switch readers.",
     "webFetchApiKey": "API Key",
-    "webFetchSharedKeyHint": "This key is also used for chat with this provider. Changing or removing it affects chat."
+    "webFetchSharedKeyHint": "This key is also used for chat with this provider. Changing or removing it affects chat.",
+    "autoConfirmRecommended": "Auto-confirm recommended answers",
+    "autoConfirmRecommendedDesc": "When the workbench agent asks a question and recommends an option, choose it after a short countdown if you don't respond. Any interaction stops the countdown."
   },
   "workspace": {
     "knowledgeBase": {
@@ -2267,6 +2303,11 @@
         "processing_interrupted": {
           "label": "Parsing did not finish",
           "description": "Parsing could not be completed. You can try again later."
+        },
+        "pages_failed": {
+          "label": "PDF pages failed to parse",
+          "description": "PDF pages {{firstPage}}–{{lastPage}} failed to parse, so this material cannot be read yet. Try parsing it again later.",
+          "descriptionWithoutCount": "Some PDF pages failed to parse, so this material cannot be read yet. Try parsing it again later."
         },
         "too_many_pages": {
           "label": "Too many pages",
@@ -2370,6 +2411,7 @@
     "sceneCount_one": "{{count}} page",
     "sceneCount_other": "{{count}} pages",
     "courseLinkHint": "Open {{name}} in the right pane",
+    "courseLinkOpen": "Open",
     "courseLinkMore": "{{count}} more classroom(s)",
     "courseMention": {
       "search": "Search classrooms and materials",
@@ -2401,7 +2443,6 @@
     "heroSubtitle": "Share an idea and turn it into a learning journey people can step into",
     "newSession": "New chat",
     "sections": {
-      "courses": "Courses",
       "sessions": "Chats"
     },
     "coursesEmpty": "No courses yet",
@@ -2410,8 +2451,6 @@
     "loadFailed": "Couldn't load",
     "retry": "Retry",
     "untitledSession": "Untitled chat",
-    "pagePosition": "Page {{index}} of {{total}}",
-    "exitPro": "Exit Pro",
     "navAria": "Workspace navigation",
     "homeAria": "Back to home",
     "currentSession": "Current chat",
@@ -2420,7 +2459,7 @@
     "learningMode": "Learn",
     "editingMode": "Edit",
     "editingUnavailableGenerating": "Editing is unavailable while this course is generating.",
-    "fullscreenLearning": "Full-screen learning",
+    "editGuide": "Editing guide",
     "time": {
       "justNow": "Just now",
       "minutesAgo": "{{count}}m ago",
@@ -2433,11 +2472,10 @@
       "running": "Running",
       "succeeded": "Ready",
       "failed": "Needs attention",
-      "cancelled": "Stopped"
+      "cancelled": "Stopped",
+      "awaitingAnswer": "Waiting for your answer"
     },
     "backToWorkspace": "Back to workspace",
-    "searchPlaceholder": "Filter by name",
-    "searchAria": "Search {{section}}",
     "searchEmpty": "No matches",
     "showMore": "Show {{count}} more",
     "showLess": "Show less",
@@ -2450,6 +2488,8 @@
     "expandNavInto": "Expand navigation · {{section}}",
     "collapseChat": "Collapse conversation",
     "expandChat": "Conversation",
+    "talkAboutCourse": "Edit with AI",
+    "talkAboutCourseHint": "Open a new conversation about this course",
     "collapseClassroom": "Collapse classroom",
     "expandClassroom": "Classroom",
     "readOnlyBadge": "Read-only",
@@ -2459,7 +2499,6 @@
     "coursePausedDesc": "A page failed to generate. Retry it in the classroom; the course opens here once generation completes.",
     "viewGenerationProgress": "View generation progress",
     "openToRetry": "Open to retry",
-    "courseGeneratingRowHint": "Available once generation completes",
     "noCourseTitle": "No course open",
     "noCourseHint": "Open one from a course link in the conversation, or pick one from the list on the left — the conversation stays put",
     "resizeChatAria": "Drag to resize the conversation pane",
@@ -2468,7 +2507,6 @@
     "autoSaved": "Saved",
     "collapsedTitle": "Both panes are collapsed",
     "collapsedHint": "Use the tabs on the left to bring the conversation or the classroom back",
-    "moreUtilities": "More",
     "rowMore": "More actions for {{name}}",
     "folderDeleteHint": "The courses inside move back to the top level. Nothing is deleted.",
     "dropToUnfile": "Drop here to move out of the folder",
@@ -2482,11 +2520,181 @@
     "confirmDelete": "Confirm delete",
     "deleting": "Deleting…",
     "deleteFailed": "Couldn't delete. Please try again.",
-    "tabsAria": "Chats and courses",
     "courseTabsAria": "Open courses",
     "courseTabClose": "Close tab: {{name}}",
     "courseTabRunning": "Generating",
-    "foldersUnavailable": "Folders are not available in this build"
+    "foldersUnavailable": "Folders are not available in this build",
+    "composer": {
+      "attach": "Attach material",
+      "mentionCourse": "Reference a classroom",
+      "mentionCourseOrMaterial": "Reference a classroom or a knowledge base material",
+      "loadSkill": "Load a skill",
+      "skillMenuTitle": "Choose a course-design skill",
+      "skillsLoading": "Loading skills…",
+      "noSkillsAvailable": "No skills available",
+      "userSkillsGroup": "My Skills",
+      "builtinSkillsGroup": "Built-in Skills",
+      "skillsLoadFailed": "Skills failed to load. Click to retry",
+      "retrySkills": "Retry",
+      "noSkillMatch": "No Skills match “{{query}}”",
+      "launchPlaceholder": "Describe the learning experience you want to create",
+      "launchSend": "Start build"
+    },
+    "nav": {
+      "search": "Search",
+      "myCourses": "My courses"
+    },
+    "search": {
+      "placeholder": "Search chats, courses and materials",
+      "recentChats": "Recent chats",
+      "recentCourses": "Recent courses",
+      "courses": "Courses",
+      "materials": "Materials",
+      "actions": "Quick actions",
+      "searching": "Searching…",
+      "empty": "Nothing matches “{{query}}”",
+      "materialsFailed": "Couldn't search the knowledge base",
+      "themeAction": "Theme: {{name}}",
+      "languageAction": "Language: {{name}}"
+    },
+    "account": {
+      "signIn": "Sign in",
+      "menu": "Account and settings",
+      "profileSaved": "Saved",
+      "language": "Language",
+      "about": "About OpenMAIC",
+      "aboutBody": "An open-source platform that turns any topic into an interactive classroom with AI teachers and classmates. Released under the MIT license.",
+      "viewOnGithub": "View on GitHub",
+      "docs": "Docs",
+      "signOut": "Sign out",
+      "onboarding": "Getting started"
+    },
+    "coursesPage": {
+      "searchPlaceholder": "Search my courses",
+      "results": "Search results",
+      "allCourses": "All courses",
+      "emptyHint": "Describe a topic on the home page and your first class appears here.",
+      "makeCourse": "Make a class",
+      "pin": "Pin to top",
+      "unpin": "Unpin",
+      "pinned": "Pinned"
+    },
+    "fullscreen": {
+      "expand": "Full screen",
+      "collapse": "Exit full screen (Esc)"
+    },
+    "onboarding": {
+      "paneTitle": "Learn or edit",
+      "paneLearn": "Learn: the AI teacher takes you through the class. Ask anytime.",
+      "paneEdit": "Edit: change the pages directly.",
+      "paneChat": "Or just ask in the chat, like “make page 2 simpler”.",
+      "gotIt": "Got it"
+    },
+    "tour": {
+      "skip": "Skip",
+      "prev": "Back",
+      "next": "Next",
+      "done": "Type my own",
+      "count": "{{index}} / {{total}}",
+      "openGuide": "Take the sample class",
+      "welcome": {
+        "title": "Welcome to OpenMAIC",
+        "body": "Say what you want to learn, and OpenMAIC makes an interactive class with an AI teacher and classmates."
+      },
+      "start": {
+        "title": "Start here",
+        "body": "New chat starts a new class. Search (⌘K) finds classes, chats and materials."
+      },
+      "courses": {
+        "title": "The sample class",
+        "body": "This 5-minute class was made with OpenMAIC too. Open it to see where a class happens."
+      },
+      "library": {
+        "title": "Knowledge base",
+        "body": "Upload handouts and PDFs once, and reference them in any class."
+      },
+      "conversations": {
+        "title": "Chats",
+        "body": "Every class is made in a chat. To change a class, go back to its chat and ask."
+      },
+      "mode": {
+        "title": "Learn or edit",
+        "body": "Learn takes the class with the AI teacher; Edit changes it page by page."
+      },
+      "dock": {
+        "title": "The classroom",
+        "body": "Play and turn pages, ask the AI teacher anytime, and classmates join the discussion."
+      },
+      "chat": {
+        "title": "Change it by chatting",
+        "body": "Just say “make page 2 simpler” in the chat beside it, and the AI edits the class."
+      },
+      "account": {
+        "title": "Account and settings",
+        "body": "Profile, settings, language and theme are here, and so is this guide."
+      },
+      "try": {
+        "title": "Try a class now",
+        "body": "Type a topic, or pick an example to start right away.",
+        "attach": "Material: upload a handout to build the class from",
+        "mention": "Reference: @ a class or a knowledge base material",
+        "skill": "Skills: pick a teaching style, such as Deep Interactive"
+      },
+      "examples": {
+        "sky": {
+          "label": "Why is the sky blue?",
+          "prompt": "Why is the sky blue? Explain it with things I can see every day"
+        },
+        "interest": {
+          "label": "How compound interest works",
+          "prompt": "Explain how compound interest works, with everyday examples"
+        },
+        "teach": {
+          "label": "Teach: Pythagorean theorem, grade 8",
+          "prompt": "A class on the Pythagorean theorem for 8th graders, with a short quiz at the end"
+        }
+      },
+      "coursesNav": {
+        "title": "My courses",
+        "body": "Your finished classes live here. Click to take a look."
+      },
+      "openLook": "Open it",
+      "edit": {
+        "canvas": {
+          "title": "The page",
+          "body": "Click any text, image or shape on the page to change it; drag to move or resize."
+        },
+        "pages": {
+          "title": "Pages",
+          "body": "Open the page list here: add pages, drag to reorder, delete."
+        },
+        "bar": {
+          "title": "The control bar",
+          "body": "Add an action, voice the narration, turn and add pages, set the teacher and classmates; at the right, lasso elements for the AI to change."
+        },
+        "timeline": {
+          "title": "The action track",
+          "body": "Each card is one action: narration, spotlight, discussion. Drag to reorder, click to edit."
+        },
+        "dock": {
+          "title": "The dock",
+          "body": "Drag its top edge to resize it, or fold it away to give the page more room."
+        },
+        "learn": {
+          "title": "Preview",
+          "body": "Switch back to Learn to see the class as a student does."
+        },
+        "chat": {
+          "title": "Ask the AI instead",
+          "body": "Rather not do it by hand? Say it in the chat, like “add an exercise to page 2”."
+        }
+      },
+      "editDone": "Start editing"
+    },
+    "mobile": {
+      "openMenu": "Open navigation",
+      "closeMenu": "Close navigation"
+    }
   },
   "profile": {
     "title": "Profile",
@@ -2513,25 +2721,6 @@
     "speed": "Speed",
     "language": "Language"
   },
-  "proMode": {
-    "attach": "Attach material",
-    "mentionCourse": "Reference a classroom",
-    "loadSkill": "Load a skill",
-    "skillMenuTitle": "Choose a course-design skill",
-    "skillsLoading": "Loading skills…",
-    "noSkillsAvailable": "No skills available",
-    "userSkillsGroup": "My Skills",
-    "builtinSkillsGroup": "Built-in Skills",
-    "skillsLoadFailed": "Skills failed to load. Click to retry",
-    "retrySkills": "Retry",
-    "noSkillMatch": "No Skills match “{{query}}”",
-    "badgeAria": "Pro mode",
-    "badgeEnter": "Pro mode",
-    "badgeExit": "Back to classic",
-    "launchPlaceholder": "Describe the learning experience you want to create",
-    "launchSend": "Start build",
-    "mentionCourseOrMaterial": "Reference a classroom or a knowledge base material"
-  },
   "accessCode": {
     "title": "Enter Access Code",
     "placeholder": "Access code",
@@ -2548,12 +2737,23 @@
       }
     }
   },
+  "classroomEnd": {
+    "close": "Back to the last page",
+    "learned": "{{count}} pages done",
+    "result": "{{correct}} / {{total}} correct",
+    "actions": {
+      "reviewWrong": "Review mistakes",
+      "doQuiz": "Take the quiz",
+      "restart": "Start over"
+    }
+  },
   "sandbox": {
     "errors": {
       "learningManaged": "This workspace belongs to a learning project. Use the learning workspace controls.",
       "sourcePath": "This file is outside the project source files.",
       "sourceCount": "Learning projects support at most 256 source files.",
       "sourceSize": "Project source content must not exceed 1 MiB.",
+      "commandSize": "The generated build or test command is too large to run in the sandbox.",
       "teachingContextSize": "The teaching context is too large. Shorten PLAN.md or the review question and try again.",
       "commandActive": "Stop running commands and collect their results before reading or saving a workspace snapshot.",
       "terminalActive": "Close terminals before reading or saving a workspace snapshot.",
@@ -2749,6 +2949,9 @@
     "message": "Your message",
     "send": "Send",
     "submitQuiz": "Submit answers",
+    "submitting": "Submitting…",
+    "submitted": "Submitted",
+    "resubmit": "Submit changes",
     "quizPassed": "Quiz passed: {{score}}/{{total}} correct. You can continue.",
     "quizRetry": "{{score}}/{{total}} correct. Review your answers and try again.",
     "quizCorrect": "Last submission: correct",
@@ -2860,7 +3063,40 @@
       "file-edit": "File edit",
       "workspace-run": "Workspace run"
     },
+    "overview": {
+      "startLearning": "Start learning",
+      "title": "Project overview",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "projectGoal": "Project goal",
+      "finishedWork": "Your finished application",
+      "roadmap": "Project roadmap",
+      "goalAndResult": "Goal and result",
+      "goal": "Goal",
+      "result": "Result",
+      "eachStage": "In each stage",
+      "yourRole": "You make decisions and review; AI helps write the plan and code.",
+      "preview": "Try your application in the preview pane and check what you built.",
+      "advance": "The purple action above the input appears only when the current step is ready to advance. Click it to continue.",
+      "startBlocked": {
+        "guide": "Finish or close the workspace guide to start learning.",
+        "connecting": "Connecting live updates before learning can start…",
+        "retrying": "Reconnecting live updates. Wait for the connection before starting.",
+        "unavailable": "Live updates are unavailable. Refresh to reconnect before starting.",
+        "pending": "An action is in progress. Wait for it to finish before starting.",
+        "busy": "The assistant is still replying. Wait for it to finish before starting.",
+        "environment": "Wait for the learning environment to be ready before starting. If preparation failed, retry above.",
+        "unsaved": "Project files have unsaved changes. Save them or discard the changes before starting.",
+        "preparing": "Preparing the workspace. Please wait before starting."
+      },
+      "singleFlow": "Project workflow",
+      "concepts": "Engineering concepts",
+      "deliverables": "Functional outcomes"
+    },
     "journey": {
+      "currentMilestone": "Current milestone",
+      "milestoneGoal": "Goal:",
+      "milestoneResult": "Outcome:",
       "completionHandoff": "This step is complete. See the task bar at the bottom of the Learning Assistant pane for the next action.",
       "startConversation": "Your assistant will open this step when the learning environment is ready.",
       "latest": "Go to the latest message",
@@ -2902,6 +3138,7 @@
       "notReflected": "Reflection not yet recorded",
       "taskDetails": "Current task details",
       "closeDetails": "Close task details",
+      "reviewDetails": "Review details",
       "milestoneSteps": "Milestone learning steps",
       "enterStep": "Continue to {{step}}",
       "enterMilestone": "Enter next milestone",
@@ -2991,13 +3228,14 @@
       "readOnly": "Read-only",
       "saved": "Saved",
       "saveFailed": "Save failed · Retry",
-      "draftRetained": "Changes kept in this browser"
+      "draftRetained": "Changes kept in this browser",
+      "retryRead": "Retry read"
     },
     "inputBlocked": {
       "pending": "Processing your action. Your draft is kept.",
       "busy": "The assistant is replying. Stop the reply before sending another message.",
       "environment": "The project environment is not ready. If setup failed, retry above; your draft is kept.",
-      "unsaved": "Saving project files. You can send once saving finishes; your message stays here.",
+      "unsaved": "Project files have unsaved changes. Save them or discard the changes before sending; your message stays here.",
       "opening": "The assistant has not opened this step yet. Retry the opening; your draft is kept."
     },
     "recoverEnvironment": "Restore learning environment",
@@ -3089,10 +3327,10 @@
       "discussion": "This step is for discussing decisions. File editing opens during planning and coding.",
       "quiz": "This is the understanding quiz. Project files are read-only.",
       "recap": "This is the reflection step. Project files are read-only.",
-      "assessment": "This is the test step. Files are read-only; a recorded failure opens code repair.",
+      "assessment": "This is the test step. Files are read-only until a failure opens repair.",
       "stage": "Project files are read-only in this step.",
       "planOnly": "Planning allows edits to PLAN.md only. Source files are read-only.",
-      "planLocked": "PLAN.md is approved and read-only during coding or test repair.",
+      "planLocked": "PLAN.md is approved and read-only during coding.",
       "planEditable": "You can edit PLAN.md. Changes are saved automatically.",
       "codeEditable": "You can edit source files. Changes are saved automatically.",
       "stale": "The environment or file changed. Your draft is kept; copy it or reload before editing.",
@@ -3195,6 +3433,8 @@
       "waiting": "The workspace guide is available when the learning environment is ready.",
       "loading": "Loading your workspace",
       "loadingDetail": "Connecting the learning environment and preparing project files. Please wait.",
+      "loadingSlowDetail": "Preparation is taking longer. You can return to the project introduction while setup already in progress continues in the background.",
+      "loadingReturn": "Back to project introduction",
       "steps": {
         "progress": {
           "title": "Check progress and the current task",
@@ -3219,5 +3459,32 @@
       },
       "close": "Close guide"
     }
+  },
+  "mobileClassroom": {
+    "soundSettings": "Sound settings",
+    "playSound": "Play sound",
+    "materials": "Materials",
+    "classroom": "Class",
+    "directory": "Contents",
+    "lecture": "Notes",
+    "volume": "Volume",
+    "mute": "Mute",
+    "roundtable": "Participants",
+    "captions": "Captions",
+    "controls": "Playback controls",
+    "send": "Send",
+    "join": "Join",
+    "skip": "Skip",
+    "play": "Play",
+    "pause": "Pause",
+    "pblDesktop": "Preview is not available on phones. Open this project on a computer to try it.",
+    "chat": "Chat",
+    "askTeacher": "Ask the teacher…",
+    "viewInNotes": "View in notes",
+    "viewInChat": "View in chat",
+    "fullSpeech": "Full message",
+    "me": "Me",
+    "listening": "Listening",
+    "whiteboardTitle": "Classroom whiteboard"
   }
 }

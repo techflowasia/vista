@@ -22,7 +22,8 @@
     "waiting": "Traitement en cours",
     "emptyTitle": "Commencez une conversation",
     "emptyHint": "Décrivez la modification voulue, ou utilisez @ pour désigner une classe",
-    "copyReply": "Copy Agent reply"
+    "copyReply": "Copier la réponse",
+    "copied": "Copié"
   },
   "question": {
     "waiting": "En attente de votre réponse",
@@ -34,10 +35,16 @@
     "placeholder": "Écrivez votre réponse",
     "confirm": "Confirmer",
     "submit": "Envoyer",
-    "dismiss": "Abandonner",
+    "dismiss": "Réduire",
     "inFormBelow": "Répondez dans le formulaire ci-dessous",
     "inPreview": "Répondez dans l’aperçu",
-    "multiAnswerSeparator": ", "
+    "multiAnswerSeparator": ", ",
+    "recommended": "Recommandé",
+    "autoConfirm": "Confirmation auto",
+    "autoConfirmed": "Option recommandée choisie automatiquement — modifiable à tout moment",
+    "showDetails": "Afficher plus",
+    "hideDetails": "Afficher moins",
+    "orAnswerInChat": "Vous pouvez aussi répondre dans la conversation"
   },
   "material": {
     "maxSelected": "Vous pouvez sélectionner au maximum {{count}} documents à la fois",
@@ -48,7 +55,9 @@
     "fileTooLargeWithLimit": "Fichier trop volumineux. Sélectionnez un fichier de {{limit}} Mo maximum.",
     "unsupportedType": "Type de fichier non pris en charge. Choisissez un fichier compatible.",
     "quotaExceeded": "Limite de téléversement de ressources atteinte.",
-    "storageFull": "L’espace de stockage est plein. Impossible de téléverser cette ressource."
+    "storageFull": "L’espace de stockage est plein. Impossible de téléverser cette ressource.",
+    "uploadFailedShort": "Échec du téléversement",
+    "retryFailed": "Impossible de relancer l’analyse. Veuillez réessayer."
   },
   "skill": {
     "listFailed": "Impossible de charger la liste des skills",
@@ -129,6 +138,14 @@
     "steerQueued": "L'agent répondra après avoir terminé l'étape en cours",
     "runFailed": "Cette création a échoué",
     "retryHint": "Envoyez un autre message pour réessayer",
+    "retryOrNewChatHint": "Envoyez un autre message pour réessayer, ou commencez une nouvelle discussion si l'échec persiste",
+    "contextCompacted": "Les messages précédents ont été résumés pour poursuivre cette conversation",
+    "contextCompactedMeta": "Contexte : {{messagesBefore}} → {{messagesAfter}} messages · environ {{tokensBefore}} → {{tokensAfter}} jetons",
+    "contextSummaryFailed": "Cette conversation a atteint la limite de contexte et le résumé des messages précédents a échoué ; ce tour a été arrêté",
+    "contextStillTooLarge": "Cette conversation est trop longue pour la limite de contexte du modèle",
+    "contextNoBoundary": "Un seul message ou une seule pièce jointe dépasse la limite de contexte du modèle",
+    "shortenOrNewChatHint": "Raccourcissez le message ou les pièces jointes, ou commencez une nouvelle discussion",
+    "contextBudgetInvalid": "Le budget de contexte du modèle actuel est mal configuré. Ce tour a été arrêté.",
     "stopped": "Cette création a été arrêtée",
     "workerInterrupted": "Interrompu par un redémarrage du worker. Cet appel n'a produit aucun résultat ; l'agent le relancera si nécessaire.",
     "userStopped": "Interrompu par un arrêt. Cet appel n'a produit aucun résultat."
@@ -139,9 +156,7 @@
     "listSeparator": ", ",
     "group": {
       "tools": "{{count}} appels de tool",
-      "skills": "{{count}} skills",
-      "running": "En cours",
-      "error": "Avec erreurs",
+      "failed": "{{count}} en échec",
       "done": "Terminé"
     },
     "section": {
