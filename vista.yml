@@ -71,8 +71,8 @@ services:
       # openmaic.yml first; a missing file would be mounted as a directory).
       # - ./openmaic.yml:/app/openmaic.yml:ro
       - ./vista.openmaic.yml:/app/vista.openmaic.yml:ro
-      # Legacy, read only when there is no openmaic.yml:
-      # - ./server-providers.yml:/app/server-providers.yml:ro
+      # Turning a built-in provider off: <CAP>_<VENDOR>_ENABLED=false in
+      # .env.local (server-providers.yml is retired; see the configuration docs).
       - ./vista-data:/app/data
     restart: unless-stopped
 
