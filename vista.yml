@@ -55,6 +55,9 @@ services:
       # MP4 export disabled and degrades to the ZIP-download path — this URL
       # being set does not, by itself, advertise a working render.
       - RENDER_SERVICE_URL=http://render-service:9000
+      # Vista's model configuration (providers, models, slot defaults), mounted
+      # below. Secrets stay in .env.local and are read through ${VAR}.
+      - OPENMAIC_CONFIG=/app/vista.openmaic.yml
       # With RENDER_DURABLE_QUEUE=true the per-owner export limit is the app's.
       # No limit here, as the render service below runs with
       # RENDER_MAX_JOBS_PER_USER=0: every caller shares one identity in this
@@ -67,6 +70,7 @@ services:
       # Optional: the model configuration (copy openmaic.example.yml to
       # openmaic.yml first; a missing file would be mounted as a directory).
       # - ./openmaic.yml:/app/openmaic.yml:ro
+      - ./vista.openmaic.yml:/app/vista.openmaic.yml:ro
       # Legacy, read only when there is no openmaic.yml:
       # - ./server-providers.yml:/app/server-providers.yml:ro
       - ./vista-data:/app/data

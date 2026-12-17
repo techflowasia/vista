@@ -1,0 +1,82 @@
+# =============================================================================
+# vista.openmaic.yml: Vista's model configuration (openmaic.yml format)
+#
+# Replaces the legacy provider variables (DEFAULT_MODEL, OPENAI_*, OPENROUTER_*,
+# TTS_OPENROUTER_*, IMAGE_OPENROUTER_*, VIDEO_OPENROUTER_*, WEB_SEARCH_CLAUDE_*,
+# DEFAULT_IMAGE_PROVIDER), which upstream OpenMAIC 1.6.0 (#2423) no longer
+# reads. It resolves to the same providers, models and slot defaults those
+# variables produced; see vista.env.flow.md.
+#
+# Use it with OPENMAIC_CONFIG=./vista.openmaic.yml (local) or the mount in
+# vista.yml / vista.app.yml (Docker). The file is read once at startup.
+#
+# Secrets and endpoints stay in the environment (.env.local) and are named as
+# ${VAR}. An unset or empty variable stops the server at startup with its
+# location, so every variable below must be set.
+# =============================================================================
+
+providers:
+  # Chat: the Mittr OpenAI-compatible endpoint.
+  openai:
+    preset: openai
+    apiKey: ${OPENAI_API_KEY}
+    baseUrl: ${OPENAI_BASE_URL}
+    models: [mittr-1-0-max, mittr-luna, mittr-1-0]
+
+  # Chat through OpenRouter (selectable in Settings; not the default).
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
+    baseUrl: ${OPENROUTER_BASE_URL}
+    models: [anthropic/claude-sonnet-5.5, openai/gpt-5.6-luna, google/gemini-2.5-pro]
+
+  # Narration (Vista's OpenRouter TTS adapter).
+  openrouter-tts:
+    preset: openrouter-tts
+    apiKey: ${TTS_OPENROUTER_API_KEY}
+    baseUrl: ${TTS_OPENROUTER_BASE_URL}
+    models:
+      [google/gemini-3.8-flash-lite-tts, openai/gpt-audio-mini, openai/gpt-audio, hexgrad/kokoro-82m]
+
+  openrouter-image:
+    preset: openrouter-image
+    apiKey: ${IMAGE_OPENROUTER_API_KEY}
+    baseUrl: ${IMAGE_OPENROUTER_BASE_URL}
+    models:
+      [
+        google/gemini-3.1-flash-lite-image,
+        openai/gpt-5-image-mini,
+        bytedance-seed/seedream-4.5,
+        black-forest-labs/flux.2-klein-4b,
+      ]
+
+  # Images through the Mittr endpoint with the chat key. The legacy
+  # configuration declared it with no model list, which leaves only the
+  # adapter's default model usable; that is kept as it was.
+  openai-image:
+    preset: openai-image
+    apiKey: ${OPENAI_API_KEY}
+    baseUrl: ${OPENAI_BASE_URL}
+
+  openrouter-video:
+    preset: openrouter-video
+    apiKey: ${VIDEO_OPENROUTER_API_KEY}
+    baseUrl: ${VIDEO_OPENROUTER_BASE_URL}
+    models: [google/veo-3.1, bytedance/seedance-2.0, alibaba/wan-2.7]
+
+  # Web search through Claude, on the Mittr gateway.
+  claude:
+    preset: claude
+    apiKey: ${WEB_SEARCH_CLAUDE_API_KEY}
+    baseUrl: ${WEB_SEARCH_CLAUDE_BASE_URL}
+    models: [claude-opus-5]
+
+slots:
+  llm: openai:mittr-1-0-max
+  # The legacy configuration kept the workbench agent off (it never followed
+  # DEFAULT_MODEL). Assign a tool-calling model here to turn it on.
+  agent: null
+  tts: openrouter-tts:google/gemini-3.8-flash-lite-tts
+  image: openrouter-image:google/gemini-3.1-flash-lite-image
+  video: openrouter-video:google/veo-3.1
+  webSearch: claude:claude-opus-5

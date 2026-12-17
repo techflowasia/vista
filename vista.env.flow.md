@@ -20,6 +20,22 @@ Shell / service manager / container environment
 
 **การเลือก model กับการเลือก key เป็นคนละขั้นตอน** การมี key ไม่ได้เลือก model ให้อัตโนมัติ และการเปลี่ยน `DEFAULT_MODEL` ไม่ได้ล้างค่าที่ workspace เคยบันทึกไว้
 
+### Vista ใช้ `vista.openmaic.yml`
+
+Provider, model และ slot default ของ Vista อยู่ใน [`vista.openmaic.yml`](vista.openmaic.yml) ซึ่ง commit ไว้ใน repo ส่วน secret และ endpoint ยังอยู่ใน `.env.local` และถูกอ้างเป็น `${VAR}` เช่น `${OPENAI_API_KEY}`, `${OPENROUTER_BASE_URL}`
+
+| การรัน | วิธีชี้ไปที่ไฟล์ |
+| --- | --- |
+| Docker (`vista.yml`, `vista.app.yml`) | ตั้ง `OPENMAIC_CONFIG=/app/vista.openmaic.yml` และ mount ไฟล์ไว้แล้ว |
+| Local (`pnpm dev`, `pnpm start`) | เพิ่ม `OPENMAIC_CONFIG=./vista.openmaic.yml` ใน `.env.local` |
+
+ไฟล์นี้ resolve เป็น provider และ slot ชุดเดียวกับ legacy env เดิมของ Vista (`DEFAULT_MODEL`, `OPENAI_*`, `OPENROUTER_*`, `TTS_OPENROUTER_*`, `IMAGE_OPENROUTER_*`, `VIDEO_OPENROUTER_*`, `WEB_SEARCH_CLAUDE_*`, `DEFAULT_IMAGE_PROVIDER`) ตรวจด้วย `tests/server/model-config/vista-openmaic-yml.test.ts`
+
+- ทุก `${VAR}` ในไฟล์ต้องตั้งค่าและไม่ว่าง ไม่เช่นนั้น server จะหยุดตอน start พร้อมบอกตำแหน่ง
+- เมื่อมีไฟล์นี้ ตัวแปร `*_MODELS`, `DEFAULT_MODEL` และ `DEFAULT_IMAGE_PROVIDER` ใน `.env.local` ไม่มีผลแล้ว รายการ model และ slot default ต้องแก้ในไฟล์นี้
+- `TTS_OPENROUTER_ENABLED` ไม่มีผลแล้ว: OpenRouter TTS เปิดเมื่อประกาศ provider `openrouter-tts` ในไฟล์นี้ ถ้าต้องการปิดเสียงทั้งระบบ ให้ตั้ง `tts: null` ใน `slots` และใส่ `tts` ใน `lock`
+- Upstream OpenMAIC 1.6.0 (#2423) เลิกอ่าน legacy env ข้างต้นแล้ว จึงต้องใช้ไฟล์นี้ก่อนรับ upstream ถึง 1.6.x
+
 ## 2. Next.js โหลด Environment ตามลำดับใด
 
 แต่ละตัวแปรใช้ค่าแรกที่พบจากลำดับต่อไปนี้:

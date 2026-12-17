@@ -54,6 +54,12 @@ Image จะถูก push เป็น `ghcr.io/techflowasia/vista-app:<version
 
 Image ไม่รัน type check ของ `next build` (Dockerfile ตั้ง `NEXT_SKIP_TYPECHECK=1`) เพราะใช้ memory มากเกินไปใน VM นี้ ให้ปล่อย image จาก commit ที่ผ่าน CI (`tsc --noEmit`) แล้วเท่านั้น
 
+## Model configuration
+
+Provider, model และ slot default อยู่ใน [`vista.openmaic.yml`](vista.openmaic.yml) ส่วน key และ endpoint อยู่ใน `.env.local` (อ้างเป็น `${VAR}`) `vista.yml` และ `vista.app.yml` mount ไฟล์นี้และตั้ง `OPENMAIC_CONFIG` ให้แล้ว สำหรับ `pnpm dev` ให้เพิ่ม `OPENMAIC_CONFIG=./vista.openmaic.yml` ใน `.env.local` รายละเอียดอยู่ใน [vista.env.flow.md](vista.env.flow.md)
+
+ก่อน deploy เวอร์ชันที่มีไฟล์นี้ ให้ตรวจว่า `.env.local` บน server มีทุกตัวแปรที่ไฟล์อ้างถึงและไม่ว่าง ไม่เช่นนั้น app จะหยุดตอน start
+
 ## ตรวจคอมมิตใหม่จาก upstream (`main` → `develop`)
 
 แต่ละรอบให้ merge `origin/main` ตามปกติผ่าน PR เข้า `develop` ตรวจทั้ง conflict และไฟล์ที่ Git รวมให้อัตโนมัติ แล้วเลือก **Create a merge commit** เพื่อเก็บประวัติทั้งสองฝั่ง ใช้ cherry-pick เฉพาะ hotfix ด่วน และตรวจ patch ก่อน sync ด้วย:
