@@ -53,6 +53,68 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it('recovers stale workspace slots while adding a replacement provider', async () => {
+  const current: ModelConfigLayer['config'] = {
+    providers: { retired: { preset: 'veo' } },
+    slots: {
+      'course.research': 'former:old-model',
+      'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'former:old-model' },
+      classroom: 'operator:deepseek-v4-pro',
+      video: 'retired:veo-3.1-generate-preview',
+    },
+  };
+  const next = await applyModelSettingsChange(current, {
+    kind: 'provider',
+    id: 'replacement',
+    preset: 'openai',
+    apiKey: 'example-key',
+  });
+  expect(next.providers?.replacement?.preset).toBe('openai');
+  expect(next.slots).toEqual({
+    'course.outline': { model: 'operator:deepseek-v4-pro' },
+    classroom: 'operator:deepseek-v4-pro',
+  });
+  await expect(
+    applyModelSettingsChange(next, {
+      kind: 'slots',
+      set: { 'course.research': 'former:old-model' },
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_ASSIGNMENT' });
+});
+
+it.each([undefined, { preset: 'veo' }])(
+  'preserves saved slots when restoring the original provider id (%j)',
+  async (previous) => {
+    const slots = {
+      classroom: 'restored:gpt-5.5',
+      'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'restored:gpt-5.5' },
+    };
+    const next = await applyModelSettingsChange(
+      { providers: previous ? { restored: previous } : {}, slots },
+      { kind: 'provider', id: 'restored', preset: 'openai', apiKey: 'example-key' },
+    );
+    expect(next.slots).toEqual(slots);
+    expect(next.providers?.restored.preset).toBe('openai');
+  },
+);
+
+it('repairs missing builtin references only outside the webFetch slot', async () => {
+  const next = await applyModelSettingsChange(
+    {
+      slots: {
+        classroom: 'builtin:old-model',
+        'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'builtin:old-model' },
+        webFetch: 'builtin',
+      },
+    },
+    { kind: 'provider', id: 'replacement', preset: 'openai', apiKey: 'example-key' },
+  );
+  expect(next.slots).toEqual({
+    'course.outline': { model: 'operator:deepseek-v4-pro' },
+    webFetch: 'builtin',
+  });
+});
+
 describe('modelSettingsView', () => {
   it.each([true, false])(
     'links a protected implicit selection to the listed builtin provider with locked=%s',
@@ -220,6 +282,55 @@ describe('modelSettingsView', () => {
         ({ slot }) => slot === 'webFetch',
       )!.effective,
     ).toMatchObject({ registryId: 'firecrawl', providerSource: 'workspace' });
+  });
+
+  it('waits for account discovery before advertising image input support', () => {
+    deployment({
+      providers: {
+        personal: { preset: 'chatgpt-plan', models: ['listed'], modelVision: { listed: true } },
+      },
+    });
+    const model = modelSettingsView(null).providers[0].capabilities.chat!.models[0];
+    expect(model.id).toBe('listed');
+    expect(model.capabilities?.vision).toBeUndefined();
+  });
+
+  it.each([true, false])(
+    'uses the deployment plan list and slot references with allowUserKeys=%s',
+    async (allowUserKeys) => {
+      deployment({
+        allowUserKeys,
+        providers: { personal: { preset: 'chatgpt-plan', models: ['listed'] } },
+        slots: { llm: { model: 'personal:primary', fallback: 'personal:backup' } },
+      });
+      const view = modelSettingsView(null);
+      expect(view.providers[0].capabilities.chat!.models.map(({ id }) => id)).toEqual([
+        'listed',
+        'primary',
+        'backup',
+      ]);
+      await expect(
+        applyModelSettingsChange(null, { kind: 'slots', set: { classroom: 'personal:other' } }),
+      ).rejects.toMatchObject({ code: 'PROVIDER_DISABLED' });
+    },
+  );
+
+  it('keeps a saved workspace plan within an operator declaration for the same account', async () => {
+    const workspace = {
+      providers: { mine: { preset: 'chatgpt-plan', models: ['listed', 'other'] } },
+    };
+    const stored = { config: workspace, revision: 1, unreadableSecrets: [] };
+    const rows = () =>
+      modelSettingsView(stored)
+        .providers.find(({ id }) => id === 'mine')!
+        .capabilities.chat!.models.map(({ id }) => id);
+    deployment({});
+    expect(rows()).toEqual(['listed', 'other']);
+    deployment({ providers: { personal: { preset: 'chatgpt-plan', models: ['listed'] } } });
+    expect(rows()).toEqual(['listed']);
+    await expect(
+      applyModelSettingsChange(workspace, { kind: 'slots', set: { classroom: 'mine:other' } }),
+    ).rejects.toMatchObject({ code: 'PROVIDER_DISABLED' });
   });
 
   it('offers only deployment slot models when the provider has no model list', async () => {
@@ -590,7 +701,7 @@ describe('modelSettingsView', () => {
   });
 });
 
-describe('environment configuration through runtime and serialized model settings', () => {
+describe('deployment configuration through runtime and serialized model settings', () => {
   let dir: string;
   let runtime: typeof import('@/lib/server/model-config/runtime');
   let settings: typeof import('@/lib/server/model-config/settings');
@@ -657,9 +768,21 @@ describe('environment configuration through runtime and serialized model setting
         vi.stubEnv(name, '');
       }
     }
+    // The baseline deployment: an openmaic.yml naming its key through ${VAR},
+    // the only deployment configuration the server reads since #2423.
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-anthropic-key-1234');
-    vi.stubEnv('ANTHROPIC_MODELS', 'claude-sonnet-4-6');
-    vi.stubEnv('DEFAULT_MODEL', 'anthropic:claude-sonnet-4-6');
+    fs.writeFileSync(
+      path.join(dir, 'base.yml'),
+      `providers:
+  anthropic:
+    preset: anthropic
+    apiKey: \${ANTHROPIC_API_KEY}
+    models: [claude-sonnet-4-6]
+slots:
+  llm: anthropic:claude-sonnet-4-6
+`,
+    );
+    vi.stubEnv('OPENMAIC_CONFIG', './base.yml');
     fetch.mockClear();
     upstream.mockClear();
     vi.spyOn(http, 'request').mockImplementation(upstream);
@@ -747,18 +870,29 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
   it('covers every chat preset, registry provider and legacy env prefix', async () => {
     const { PROVIDER_PRESETS, presetModels } = await import('@/lib/config/provider-presets');
     const { PROVIDERS } = await import('@/lib/ai/providers');
-    const { LLM_ENV_MAP } = await import('@/lib/server/provider-config');
+    const { deprecatedProviderSettings } = await import('@/lib/server/provider-config');
+    // Account-plan adapters (ChatGPT plan) sign in through the server instead
+    // of a key and endpoint; their own tests cover them.
+    const accountAdapter = (id: string) =>
+      !!(PROVIDERS as Record<string, { serverAdapter?: unknown }>)[id]?.serverAdapter;
     expect(new Set(chatProviders.map(({ preset }) => preset))).toEqual(
-      new Set(PROVIDER_PRESETS.filter((preset) => preset.capabilities.chat).map(({ id }) => id)),
+      new Set(
+        PROVIDER_PRESETS.filter(
+          (preset) => preset.capabilities.chat && !accountAdapter(preset.id),
+        ).map(({ id }) => id),
+      ),
     );
     expect(
       new Set(chatProviders.filter(({ prefixes }) => prefixes.length).map(({ preset }) => preset)),
-    ).toEqual(new Set(Object.keys(PROVIDERS)));
-    expect(
-      Object.fromEntries(
-        chatProviders.flatMap(({ preset, prefixes }) => prefixes.map((prefix) => [prefix, preset])),
-      ),
-    ).toEqual(LLM_ENV_MAP);
+    ).toEqual(new Set(Object.keys(PROVIDERS).filter((id) => !accountAdapter(id))));
+    // Every retired prefix is still recognized, so its variables are reported.
+    for (const prefix of chatProviders.flatMap(({ prefixes }) => prefixes)) {
+      for (const suffix of ['API_KEY', 'BASE_URL', 'MODELS']) {
+        const name = `${prefix}_${suffix}`;
+        expect(deprecatedProviderSettings({ [name]: 'set' }, new Set())).toEqual([name]);
+        expect(deprecatedProviderSettings({ [name]: 'set' }, new Set([name]))).toEqual([]);
+      }
+    }
     for (const { preset, model } of chatProviders) {
       if (['azure', 'openai-compatible'].includes(preset)) continue;
       expect(
@@ -787,22 +921,22 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
             : preset === 'openai-compatible'
               ? 'https://gateway.example.invalid/v1'
               : undefined;
+    // A migrated deployment keeps its legacy variable names and its legacy
+    // provider id (the preset) and names them from YAML, as vista.openmaic.yml does.
+    const id = prefix ? preset : 'study';
+    const keyVar = prefix ? `${prefix}_API_KEY` : 'TEST_CHAT_API_KEY';
     if (prefix) {
-      vi.stubEnv(`${prefix}_API_KEY`, keyless ? '' : 'test-matrix-secret-1234');
-      vi.stubEnv(`${prefix}_MODELS`, ` ${model}, , `);
+      vi.stubEnv(keyVar, keyless ? '' : 'test-matrix-secret-1234');
       if (baseUrl) vi.stubEnv(`${prefix}_BASE_URL`, baseUrl);
-      vi.stubEnv('DEFAULT_MODEL', `${preset}:${model}`);
-      return preset;
     }
-    const id = 'study';
     fs.writeFileSync(
       path.join(dir, 'matrix.yml'),
       yaml.dump({
         providers: {
           [id]: {
             preset,
-            ...(!keyless ? { apiKey: '${TEST_CHAT_API_KEY}' } : {}),
-            ...(baseUrl ? { baseUrl } : {}),
+            ...(!keyless ? { apiKey: `\${${keyVar}}` } : {}),
+            ...(baseUrl ? { baseUrl: prefix ? `\${${prefix}_BASE_URL}` : baseUrl } : {}),
             models: [model],
           },
         },
@@ -838,7 +972,12 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         },
         mode === 'locked',
       );
-      expect(runtime.deploymentConfig().legacy).toBe(!!prefix);
+      expect(runtime.deploymentConfig().legacy).toBe(false);
+      // Variables the YAML names are not reported as deprecated; the competing
+      // DEFAULT_MODEL is, and is ignored.
+      expect(runtime.deploymentConfig().notices.join('\n')).not.toMatch(
+        new RegExp(`\\b${prefix ?? 'TEST_CHAT'}_(API_KEY|BASE_URL)\\b`),
+      );
       expect(runtime.deploymentConfig().layer?.config.providers?.[id]).toMatchObject({
         preset,
         models: [model],
@@ -855,7 +994,7 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         'test-aws-access-id',
         'test-aws-secret-value',
         'test-aws-session-value',
-        '${TEST_CHAT_API_KEY}',
+        '${',
         'gateway.example.invalid',
         '127.0.0.1',
       ]) {
@@ -880,7 +1019,8 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         'tts',
         [
           ['openai-tts', 'gpt-4o-mini-tts', 'TTS_OPENAI'],
-          ['openrouter-tts', 'google/gemini-3.8-flash-lite-tts', 'TTS_OPENROUTER'],
+          // Vista's adapter; never had an upstream legacy prefix to retire.
+          ['openrouter-tts', 'google/gemini-3.8-flash-lite-tts', null],
           ['azure-tts', null, 'TTS_AZURE'],
           ['glm-tts', 'glm-tts', 'TTS_GLM'],
           ['qwen-tts', 'qwen3-tts-flash', 'TTS_QWEN'],
@@ -911,7 +1051,7 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
       [
         'image',
         [
-          ['seedream', 'doubao-seedream-5-0-260128', 'IMAGE_SEEDREAM'],
+          ['seedream', 'doubao-seedream-5-5-261028', 'IMAGE_SEEDREAM'],
           ['openai-image', 'gpt-image-2', 'IMAGE_OPENAI'],
           ['qwen-image', 'qwen-image-3.0', 'IMAGE_QWEN_IMAGE'],
           ['nano-banana', 'gemini-nano-banana-2.1', 'IMAGE_NANO_BANANA'],
@@ -974,7 +1114,7 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
 
   it('covers exactly every nonchat capability of every media-only preset and its catalog models', async () => {
     const { PROVIDER_PRESETS, presetModels } = await import('@/lib/config/provider-presets');
-    const { providerModelsSetting } = await import('@/lib/server/provider-config');
+    const { deprecatedProviderSettings } = await import('@/lib/server/provider-config');
     expect(
       mediaProviders.map(({ preset, capability }) => `${preset}/${capability}`).sort(),
     ).toEqual(
@@ -995,13 +1135,11 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         expect(prefix).toBeNull();
         continue;
       }
-      const setting = providerModelsSetting(
-        capability === 'document' ? 'pdf' : capability,
-        registryId,
-      );
-      if (prefix && preset !== 'alidocmind')
-        expect(setting).toMatch(new RegExp(`^${prefix}_MODELS or `));
-      else expect(setting).toMatch(/^server-providers\.yml /);
+      if (!prefix) continue;
+      // The retired prefix is still recognized, so its variables are reported.
+      for (const name of legacyNames(prefix)) {
+        expect(deprecatedProviderSettings({ [name]: 'set' }, new Set())).toEqual([name]);
+      }
     }
   });
 
@@ -1009,18 +1147,20 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
     ...['default', 'provider-default', 'workspace', 'locked'].map((mode) => ({
       ...provider,
       mode,
-      legacy: false,
+      migrated: false,
     })),
     ...(provider.prefix
-      ? ['default', 'workspace'].map((mode) => ({ ...provider, mode, legacy: true }))
+      ? ['default', 'workspace'].map((mode) => ({ ...provider, mode, migrated: true }))
       : []),
   ]);
 
   it.each(mediaCases)(
-    '$preset/$capability via legacy=$legacy ($mode) resolves the exact media provider and model',
-    async ({ preset, capability, model, prefix, mode, legacy }) => {
+    '$preset/$capability via migrated=$migrated ($mode) resolves the exact media provider and model',
+    async ({ preset, capability, model, prefix, mode, migrated }) => {
       const { getProviderPreset, registryRequiresApiKey } =
         await import('@/lib/config/provider-presets');
+      const { deploymentDefaultModel } =
+        await import('@/lib/server/model-config/model-authorization');
       const entry = getProviderPreset(preset)!;
       const registryId = entry.capabilities[capability]!.registryId;
       const needsKey = !entry.requiresCredentials && registryRequiresApiKey(capability, registryId);
@@ -1033,10 +1173,17 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         accessKeySecret: 'test-media-access-secret',
       };
       vi.stubEnv('AWS_EC2_METADATA_DISABLED', 'true');
-      vi.stubEnv('TEST_MEDIA_API_KEY', apiKey);
-      vi.stubEnv('TEST_MEDIA_BASE_URL', endpoint);
-      vi.stubEnv('TEST_MEDIA_ACCESS_KEY_ID', credentials.accessKeyId);
-      vi.stubEnv('TEST_MEDIA_ACCESS_KEY_SECRET', credentials.accessKeySecret);
+      // A migrated deployment names its legacy variables from YAML.
+      const vars = {
+        apiKey: migrated ? `${prefix}_API_KEY` : 'TEST_MEDIA_API_KEY',
+        baseUrl: migrated ? `${prefix}_BASE_URL` : 'TEST_MEDIA_BASE_URL',
+        accessKeyId: migrated ? `${prefix}_ACCESS_KEY_ID` : 'TEST_MEDIA_ACCESS_KEY_ID',
+        accessKeySecret: migrated ? `${prefix}_ACCESS_KEY_SECRET` : 'TEST_MEDIA_ACCESS_KEY_SECRET',
+      };
+      vi.stubEnv(vars.apiKey, apiKey);
+      vi.stubEnv(vars.baseUrl, endpoint);
+      vi.stubEnv(vars.accessKeyId, credentials.accessKeyId);
+      vi.stubEnv(vars.accessKeySecret, credentials.accessKeySecret);
       const provider = {
         preset,
         ...(needsKey ? { apiKey } : {}),
@@ -1044,42 +1191,34 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         ...(needsEndpoint ? { baseUrl: endpoint } : {}),
         ...(model && mode !== 'provider-default' ? { models: [model] } : {}),
       };
-      const id = legacy ? preset : 'media';
-      const ref = (providerId: string) =>
-        providerId + (model && mode !== 'provider-default' ? `:${model}` : '');
-      if (legacy) {
-        if (needsKey) vi.stubEnv(`${prefix}_API_KEY`, apiKey);
-        if (needsEndpoint) vi.stubEnv(`${prefix}_BASE_URL`, endpoint);
-        if (model) vi.stubEnv(`${prefix}_MODELS`, ` ${model}, , `);
-        if (entry.requiresCredentials) {
-          vi.stubEnv('ALIDOCMIND_ACCESS_KEY_ID', credentials.accessKeyId);
-          vi.stubEnv('ALIDOCMIND_ACCESS_KEY_SECRET', credentials.accessKeySecret);
-        }
-      } else {
-        fs.writeFileSync(
-          path.join(dir, 'media.yml'),
-          yaml.dump({
-            providers: {
-              [id]: {
-                ...provider,
-                ...(needsKey ? { apiKey: '${TEST_MEDIA_API_KEY}' } : {}),
-                ...(needsEndpoint ? { baseUrl: '${TEST_MEDIA_BASE_URL}' } : {}),
-                ...(entry.requiresCredentials
-                  ? {
-                      credentials: {
-                        accessKeyId: '${TEST_MEDIA_ACCESS_KEY_ID}',
-                        accessKeySecret: '${TEST_MEDIA_ACCESS_KEY_SECRET}',
-                      },
-                    }
-                  : {}),
-              },
+      const id = migrated ? preset : 'media';
+      const listed = !!model && mode !== 'provider-default';
+      const ref = (providerId: string) => providerId + (listed ? `:${model}` : '');
+      // A provider-only reference resolves to the adapter's own default model.
+      const modelId = listed ? model : deploymentDefaultModel(preset, capability);
+      fs.writeFileSync(
+        path.join(dir, 'media.yml'),
+        yaml.dump({
+          providers: {
+            [id]: {
+              ...provider,
+              ...(needsKey ? { apiKey: `\${${vars.apiKey}}` } : {}),
+              ...(needsEndpoint ? { baseUrl: `\${${vars.baseUrl}}` } : {}),
+              ...(entry.requiresCredentials
+                ? {
+                    credentials: {
+                      accessKeyId: `\${${vars.accessKeyId}}`,
+                      accessKeySecret: `\${${vars.accessKeySecret}}`,
+                    },
+                  }
+                : {}),
             },
-            slots: { [capability]: ref(id) },
-            ...(mode === 'locked' ? { lock: [capability] } : {}),
-          }),
-        );
-        vi.stubEnv('OPENMAIC_CONFIG', './media.yml');
-      }
+          },
+          slots: { [capability]: ref(id) },
+          ...(mode === 'locked' ? { lock: [capability] } : {}),
+        }),
+      );
+      vi.stubEnv('OPENMAIC_CONFIG', './media.yml');
       const stored: StoredWorkspaceConfig | null = ['workspace', 'locked'].includes(mode)
         ? {
             config: {
@@ -1105,7 +1244,7 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
         source: overridden ? 'workspace' : mode === 'locked' ? 'locked' : 'default',
         presetId: preset,
         registryId,
-        ...(model ? { modelId: model } : {}),
+        ...(modelId ? { modelId } : {}),
       };
       expect(slot).toMatchObject({
         locked: mode === 'locked',
@@ -1114,11 +1253,11 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
       });
       const resolved = await runtime.lookupSlot(capability, stored ? 'test-owner' : null);
       expect(resolved).toMatchObject({ ...target, locked: mode === 'locked' });
-      if (model === null) {
+      if (!modelId) {
         expect(slot.effective).not.toHaveProperty('modelId');
         expect(resolved).not.toHaveProperty('modelId');
       }
-      expect(runtime.deploymentConfig().legacy).toBe(legacy);
+      expect(runtime.deploymentConfig().legacy).toBe(false);
       expect(runtime.deploymentConfig().layer?.config.providers?.[id]).toEqual(provider);
       expect(view.providers.find((provider) => provider.id === id)).toMatchObject({
         preset,
@@ -1127,9 +1266,58 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
       if (needsKey) expect(resolved).toMatchObject({ apiKey });
       else expect(resolved).not.toHaveProperty('apiKey');
       if (entry.requiresCredentials) expect(resolved).toMatchObject({ credentials });
-      for (const secret of [apiKey, ...Object.values(credentials), endpoint, '${TEST_MEDIA_']) {
+      for (const secret of [apiKey, ...Object.values(credentials), endpoint, '${']) {
         expect(JSON.stringify(view)).not.toContain(secret);
       }
+    },
+  );
+
+  /** The variables a legacy deployment set for a prefix, as the deprecation notice names them. */
+  function legacyNames(prefix: string) {
+    return prefix === 'ALIDOCMIND'
+      ? ['ALIDOCMIND_ACCESS_KEY_ID', 'ALIDOCMIND_BASE_URL']
+      : [`${prefix}_API_KEY`, `${prefix}_BASE_URL`, `${prefix}_MODELS`];
+  }
+
+  const legacyCases = [
+    ...chatProviders.flatMap(({ preset, model, prefixes }) =>
+      prefixes.map((prefix) => ({ preset, model, prefix, slot: 'llm' as const })),
+    ),
+    ...mediaProviders.flatMap(({ preset, model, prefix, capability }) =>
+      prefix ? [{ preset, model, prefix, slot: capability }] : [],
+    ),
+  ];
+
+  it.each(legacyCases)(
+    'legacy $prefix variables alone ($preset) configure nothing and are reported',
+    async ({ preset, model, prefix, slot }) => {
+      vi.stubEnv('OPENMAIC_CONFIG', '');
+      vi.stubEnv('ANTHROPIC_API_KEY', '');
+      const names = legacyNames(prefix);
+      for (const name of names) {
+        vi.stubEnv(
+          name,
+          name.endsWith('_MODELS')
+            ? (model ?? 'test-model')
+            : name.endsWith('_BASE_URL')
+              ? 'https://legacy.example.invalid/v1'
+              : 'test-legacy-secret-5678',
+        );
+      }
+      if (slot === 'llm') vi.stubEnv('DEFAULT_MODEL', `${preset}:${model}`);
+      const deployment = runtime.deploymentConfig();
+      expect(deployment).toMatchObject({ layer: null, legacy: false });
+      expect(deployment.notices).toHaveLength(1);
+      for (const name of [...names, ...(slot === 'llm' ? ['DEFAULT_MODEL'] : [])]) {
+        expect(deployment.notices[0]).toMatch(new RegExp(`\\b${name}\\b`));
+      }
+      expect(deployment.notices[0]).not.toContain('test-legacy-secret-5678');
+      await expect(runtime.lookupSlot(slot, null)).resolves.toMatchObject({
+        status: 'unassigned',
+      });
+      const view = serializedView(null);
+      expect(view.providers.some((provider) => provider.preset === preset)).toBe(false);
+      expect(JSON.stringify(view)).not.toContain('test-legacy-secret-5678');
     },
   );
 
@@ -1137,7 +1325,7 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
     return ['ollama', 'lemonade', 'bedrock'].includes(preset);
   }
 
-  it('loads the legacy Anthropic env default for chat and inherited course slots', async () => {
+  it('loads the Anthropic YAML default for chat and inherited course slots', async () => {
     const view = await expectChat(null, {
       providerId: 'anthropic',
       modelId: 'claude-sonnet-4-6',
@@ -1145,7 +1333,8 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
       providerSource: 'deployment',
     });
     expect(runtime.deploymentConfig()).toMatchObject({
-      legacy: true,
+      legacy: false,
+      notices: [],
       layer: {
         config: {
           providers: {
@@ -1165,21 +1354,21 @@ ${locked ? 'lock: [llm, tts]\nallowUserKeys: false\n' : ''}`,
     expect(view.slots.find((entry) => entry.slot === 'tts')!.effective.status).toBe('unassigned');
   });
 
-  it('lets an unlocked workspace provider and model beat the legacy env default', async () => {
+  it('lets an unlocked workspace provider and model beat the YAML default', async () => {
     const view = await expectChat(workspace, {
       providerId: 'mine',
       modelId: 'gpt-5.6',
       source: 'workspace',
       providerSource: 'workspace',
     });
-    expect(runtime.deploymentConfig().legacy).toBe(true);
+    expect(runtime.deploymentConfig().legacy).toBe(false);
     expect(view.slots.find((entry) => entry.slot === 'llm')).toMatchObject({
       assignment: 'mine:gpt-5.6',
       serverDefault: 'anthropic:claude-sonnet-4-6',
     });
   });
 
-  it('loads the locked study YAML with env interpolation instead of the competing legacy default', async () => {
+  it('loads the locked study YAML with env interpolation and ignores a competing DEFAULT_MODEL', async () => {
     writeYaml(true);
     const competing: StoredWorkspaceConfig = {
       ...workspace,
@@ -1432,6 +1621,70 @@ describe('applyModelSettingsChange', () => {
       modelContextWindows: null,
     });
     expect(config.providers?.mine).toEqual({ preset: 'openai', apiKey: 'sk-1' });
+  });
+
+  it('stores declared vision flags with the model list, pruned to it, and keeps catalogue precedence in view', async () => {
+    let config = await applyModelSettingsChange(null, {
+      kind: 'provider',
+      id: 'relay',
+      preset: 'openai-compatible',
+      apiKey: 'sk-1',
+      baseUrl: 'https://1.1.1.1/v1',
+      models: ['custom-vlm', 'custom-text'],
+      modelVision: { 'custom-vlm': true },
+    });
+    expect(config.providers?.relay.modelVision).toEqual({ 'custom-vlm': true });
+
+    const view = modelSettingsView({ config, revision: 1, unreadableSecrets: [] });
+    const relayView = view.providers.find((p) => p.id === 'relay')!;
+    expect(relayView.modelVision).toEqual({ 'custom-vlm': true });
+    expect(
+      relayView.capabilities.chat?.models.find((m) => m.id === 'custom-vlm')?.capabilities?.vision,
+    ).toBe(true);
+    expect(
+      relayView.capabilities.chat?.models.find((m) => m.id === 'custom-text')?.capabilities?.vision,
+    ).toBeUndefined();
+
+    // Dropping a model from the list prunes its vision flag.
+    config = await applyModelSettingsChange(config, {
+      kind: 'provider',
+      id: 'relay',
+      preset: 'openai-compatible',
+      models: ['custom-text'],
+    });
+    expect(config.providers?.relay.modelVision).toBeUndefined();
+
+    // A vision flag for a model not in the list is refused.
+    await expect(
+      applyModelSettingsChange(config, {
+        kind: 'provider',
+        id: 'relay',
+        preset: 'openai-compatible',
+        modelVision: { other: true },
+      }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_PROVIDER',
+      message: expect.stringContaining("not in this provider's model list"),
+    });
+
+    // Catalogue vision: false still wins on a trusted provider in the view.
+    const trusted = await applyModelSettingsChange(null, {
+      kind: 'provider',
+      id: 'ac',
+      preset: 'atlascloud',
+      apiKey: 'sk-1',
+      models: ['deepseek-ai/deepseek-v4-pro'],
+      modelVision: { 'deepseek-ai/deepseek-v4-pro': true },
+    });
+    const trustedView = modelSettingsView({
+      config: trusted,
+      revision: 1,
+      unreadableSecrets: [],
+    }).providers.find((p) => p.id === 'ac')!;
+    expect(
+      trustedView.capabilities.chat?.models.find((m) => m.id === 'deepseek-ai/deepseek-v4-pro')
+        ?.capabilities?.vision,
+    ).toBe(false);
   });
 
   it('keeps workspace providers out of what only the deployment may set', async () => {
