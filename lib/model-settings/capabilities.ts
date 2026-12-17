@@ -6,8 +6,14 @@
  * the server, so the client only needs these facts to decide what to show and
  * what to ask for (browser speech runs in the browser, for instance).
  */
+import { getModelInfo, getProvider } from '@/lib/ai/providers';
 import { MODEL_SLOTS, type SlotId } from '@/lib/config/model-slots';
-import { voiceAccountFor, type VoiceAccount } from '@/lib/audio/voice-account';
+import type { ProviderId } from '@/lib/types/provider';
+import {
+  voiceAccountFor,
+  voiceRejectionScopeFor,
+  type VoiceAccount,
+} from '@/lib/audio/voice-account';
 import { deviceOwnerKey } from '@/lib/device-storage/owner-key';
 
 import {
@@ -35,6 +41,8 @@ export interface ModelCapabilities {
   tts: EffectiveTarget | null;
   /** The service behind private voice preferences, including a discovered unavailable pick. */
   ttsVoiceAccount?: VoiceAccount;
+  /** In-memory scope when the speech provider ties rejected voices to the current settings view. */
+  ttsVoiceRejectionScope?: string;
   asr: EffectiveTarget | null;
   image: EffectiveTarget | null;
   video: EffectiveTarget | null;
@@ -68,6 +76,33 @@ export function effectiveTarget(
 }
 
 /**
+ * Whether a resolved chat target supports image inputs, mirroring server-side
+ * `languageModelFor` precedence: a server account uses its discovered model.
+ * For other providers the built-in catalogue wins when known and
+ * trusted, else the per-model `declaredVision` flag, else unsupported.
+ */
+export function targetSupportsVision(
+  target: EffectiveTarget | null | undefined,
+  view?: ModelSettingsView | null,
+): boolean {
+  if (!target?.modelId) return false;
+  if (getProvider(target.registryId as ProviderId)?.serverAdapter) {
+    const provider = view?.providers.find((entry) => entry.id === target.providerId);
+    const model = provider?.capabilities.chat?.models.find((entry) => entry.id === target.modelId);
+    return model?.capabilities?.vision === true;
+  }
+  const catalogueVision = getModelInfo(target.registryId as ProviderId, target.modelId)
+    ?.capabilities?.vision;
+  if (
+    target.declaredVision !== undefined &&
+    (target.catalogue === false || catalogueVision === undefined)
+  ) {
+    return target.declaredVision;
+  }
+  return catalogueVision === true;
+}
+
+/**
  * The browser's own speech recognition: it needs no server provider, so it is
  * speech input while the asr slot is unassigned, as it always was; turning the
  * slot off (null) turns speech input off.
@@ -88,11 +123,14 @@ function speechInput(view: ModelSettingsView | null | undefined): EffectiveTarge
 }
 
 export function modelCapabilities(view: ModelSettingsView | null | undefined): ModelCapabilities {
+  const tts = effectiveTarget(view, 'tts');
   const ttsVoiceAccount = voiceAccountFor(view);
+  const ttsVoiceRejectionScope = voiceRejectionScopeFor(view, tts?.registryId);
   return {
     known: !!view,
     llm: effectiveTarget(view, 'llm'),
-    tts: effectiveTarget(view, 'tts'),
+    tts,
+    ...(ttsVoiceRejectionScope ? { ttsVoiceRejectionScope } : {}),
     ...(ttsVoiceAccount ? { ttsVoiceAccount } : {}),
     asr: speechInput(view),
     image: effectiveTarget(view, 'image'),

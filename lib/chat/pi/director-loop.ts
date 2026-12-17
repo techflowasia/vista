@@ -3,6 +3,7 @@ import { convertToLlm, type AgentTool } from '@earendil-works/pi-agent-core';
 import type { LanguageModel } from 'ai';
 import { buildAgent } from '@/lib/agent/runtime/build-agent';
 import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
+import { providerActionRequired } from '@/lib/server/llm-error-response';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import type { AgentTurnSummary, WhiteboardActionRecord } from '@/lib/orchestration/types';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
@@ -63,12 +64,15 @@ export async function runPiDirectorLoop(opts: {
   let totalActions = 0;
   let agentHadContent = false;
   // A teacher/assistant call failed or stayed empty. It only widens cue_user and
-  // drives a fixed client notice; it never stops the Director.
+  // drives a fixed client notice for an unclassified failure.
   let teachingAgentFailedOrEmpty = false;
   let userCued = false;
   let sessionClosed = false;
   let endReason: string | undefined;
   let directorToolCalls = 0;
+  let rejectedTerminalCalls = 0;
+  let lastRejectionAgentTurns = 0;
+  let rejectionLimitReached = false;
   const pendingSceneEvidence = new Map<string, DirectorSceneEvidencePacket>();
   // Request-scoped read-only evidence. `metadata` exists only when a component was
   // referenced; area state alone carries content without any element identity.
@@ -131,13 +135,19 @@ export async function runPiDirectorLoop(opts: {
     return true;
   };
 
-  const streamFn = (opts.streamFnFactory ?? createCallLlmStreamFn)({
+  let directorError: unknown;
+  let childProviderError: unknown;
+  const factory = opts.streamFnFactory ?? createCallLlmStreamFn;
+  const streamFn = factory({
     languageModel: opts.languageModel,
     maxOutputTokens: opts.maxOutputTokens,
     thinkingConfig: opts.thinkingConfig,
     source: 'pi-chat-director',
     includeUserImages: opts.childRuntimeMode === 'native' && opts.supportsToolImages === true,
     abortSignal: signal,
+    onError: (error) => {
+      directorError = providerActionRequired(error) ? error : undefined;
+    },
   });
   const compactionRuntime = createDirectorCompactionRuntime({
     streamFn,
@@ -159,7 +169,16 @@ export async function runPiDirectorLoop(opts: {
       languageModel: opts.languageModel,
       supportsToolImages: opts.supportsToolImages,
       whiteboardPreview: opts.whiteboardPreview,
-      streamFnFactory: opts.streamFnFactory,
+      streamFnFactory: (options, agent) =>
+        factory(
+          {
+            ...options,
+            onError: (error) => {
+              if (providerActionRequired(error)) childProviderError ??= error;
+            },
+          },
+          agent,
+        ),
       onAgentDone: (summary, outcome) => {
         if (outcome?.completed !== false) totalAgents += 1;
         if (summary.contentPreview || summary.actionCount > 0) agentHadContent = true;
@@ -279,7 +298,23 @@ export async function runPiDirectorLoop(opts: {
         resultPreview,
         details: context.result.details,
       });
-      const terminate = sessionClosed || userCued;
+      const details = context.result.details as { skipped?: boolean; reason?: string } | undefined;
+      if (
+        ((context.toolCall.name === 'cue_user' &&
+          details?.reason === 'no_substantive_teaching_turn') ||
+          (context.toolCall.name === 'close_session' &&
+            details?.reason === 'no_visible_agent_turn')) &&
+        details.skipped === true
+      ) {
+        rejectedTerminalCalls =
+          lastRejectionAgentTurns === piAgentResponses.length ? rejectedTerminalCalls + 1 : 1;
+        lastRejectionAgentTurns = piAgentResponses.length;
+        if (rejectedTerminalCalls >= 3) rejectionLimitReached = true;
+      }
+      // Pi terminates only when every result in the batch requests it. Keep the
+      // flag set for later tools/batches once repeated rejection exhausts recovery.
+      const terminate =
+        sessionClosed || userCued || childProviderError !== undefined || rejectionLimitReached;
       if (!terminate && !evidenceError) return undefined;
       return {
         ...(terminate ? { terminate: true } : {}),
@@ -301,7 +336,8 @@ export async function runPiDirectorLoop(opts: {
 
     // Pi settles provider failures in state rather than rejecting prompt(). Let
     // the route log and stream the actual reason instead of emitting a normal done.
-    if (director.state.errorMessage) throw new Error(director.state.errorMessage);
+    if (director.state.errorMessage) throw directorError ?? new Error(director.state.errorMessage);
+    if (childProviderError !== undefined) throw childProviderError;
 
     if (!sessionClosed && !userCued && hasAgentContent()) {
       await cueUser({ fromAgentId: piAgentResponses.at(-1)?.agentId });
