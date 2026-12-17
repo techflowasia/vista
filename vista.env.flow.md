@@ -34,6 +34,7 @@ Provider, model และ slot default ของ Vista อยู่ใน [`vist
 - ทุก `${VAR}` ในไฟล์ต้องตั้งค่าและไม่ว่าง ไม่เช่นนั้น server จะหยุดตอน start พร้อมบอกตำแหน่ง
 - เมื่อมีไฟล์นี้ ตัวแปร `*_MODELS`, `DEFAULT_MODEL` และ `DEFAULT_IMAGE_PROVIDER` ใน `.env.local` ไม่มีผลแล้ว รายการ model และ slot default ต้องแก้ในไฟล์นี้
 - `TTS_OPENROUTER_ENABLED` ไม่มีผลแล้ว: OpenRouter TTS เปิดเมื่อประกาศ provider `openrouter-tts` ในไฟล์นี้ ถ้าต้องการปิดเสียงทั้งระบบ ให้ตั้ง `tts: null` ใน `slots` และใส่ `tts` ใน `lock`
+- `IMAGE_OPENROUTER_ENABLED=false` และ `VIDEO_OPENROUTER_ENABLED=false` ยังใช้ปิด provider นั้นทั้งระบบได้ (สวิตช์ `<CAP>_<VENDOR>_ENABLED=false` ของ upstream) แม้จะประกาศไว้ในไฟล์นี้ slot ที่ใช้ provider นั้นจะถูกปิดไปด้วย
 - Upstream OpenMAIC 1.6.0 (#2423) เลิกอ่าน legacy env ข้างต้นแล้ว จึงต้องใช้ไฟล์นี้ก่อนรับ upstream ถึง 1.6.x
 
 ## 2. Next.js โหลด Environment ตามลำดับใด

@@ -480,9 +480,13 @@ async function runtimeViews(
   store: RuntimeStore,
   stageId: string,
   learnerKey: string,
+  chatSessionId?: string,
 ): Promise<ChatRuntimeView[]> {
   const sessions = (await store.listSessions(stageId, learnerKey)).filter(
-    (session) => session.kind === 'chat' || session.kind === CHAT_DELETION_KIND,
+    (session) =>
+      (session.kind === 'chat' || session.kind === CHAT_DELETION_KIND) &&
+      (chatSessionId === undefined ||
+        chatRuntimeIdentity(session.id, stageId, chatSessionId) !== undefined),
   );
   return Promise.all(
     sessions.map(async (runtimeSession) => {
@@ -490,6 +494,32 @@ async function runtimeViews(
       return { runtimeSession, records, folded: foldRecords(records) };
     }),
   );
+}
+
+/**
+ * Re-read the views of one chat session after a write.
+ *
+ * A save refreshes its views after every write it makes. Reading every other
+ * chat session's records for that refresh cannot change the plan for this
+ * session, because planChatSync only looks at this chat's runtime candidates.
+ * On the HTTP store each of those reads is a GET per session, so a single
+ * autosave turns into a burst of record requests for unrelated chats.
+ * Views from 'previous' that do not belong to this chat are kept as they are.
+ */
+async function refreshRuntimeViews(
+  store: RuntimeStore,
+  stageId: string,
+  learnerKey: string,
+  chatSessionId: string,
+  previous: ChatRuntimeView[],
+): Promise<ChatRuntimeView[]> {
+  const refreshed = await runtimeViews(store, stageId, learnerKey, chatSessionId);
+  return [
+    ...previous.filter(
+      (view) => chatRuntimeIdentity(view.runtimeSession.id, stageId, chatSessionId) === undefined,
+    ),
+    ...refreshed,
+  ];
 }
 
 async function appendPayload(
@@ -591,7 +621,7 @@ async function retireRuntimeCandidates(
   if (!successorIdentity) {
     throw new Error(`Invalid chat runtime successor ${JSON.stringify(successorRuntimeId)}`);
   }
-  const currentViews = await runtimeViews(store, stageId, learnerKey);
+  const currentViews = await runtimeViews(store, stageId, learnerKey, successor.id);
   await Promise.all(
     currentViews.flatMap((view) => {
       if (!ids.has(view.runtimeSession.id) || view.runtimeSession.status !== 'completed') return [];
@@ -640,7 +670,7 @@ async function syncOne(
       backoffBeforeAttempt = false;
     }
     if (refreshBeforeAttempt) {
-      views = await runtimeViews(store, stageId, learnerKey);
+      views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
       refreshBeforeAttempt = false;
     }
     let reconcileSource = true;
@@ -682,14 +712,14 @@ async function syncOne(
           plan.completeDestination &&
           !(await completeRuntimeCandidate(store, plan.destination, desired))
         ) {
-          views = await runtimeViews(store, stageId, learnerKey);
+          views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
           continue retryLoop;
         }
         const completed = await Promise.all(
           plan.retired.map((candidate) => completeRuntimeCandidate(store, candidate, desired)),
         );
         if (completed.some((candidate) => !candidate)) {
-          views = await runtimeViews(store, stageId, learnerKey);
+          views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
           continue retryLoop;
         }
         await retireRuntimeCandidates(
@@ -742,7 +772,7 @@ async function syncOne(
           retryError = error;
           try {
             await store.deleteSession(runtimeId);
-            views = await runtimeViews(store, stageId, learnerKey);
+            views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
           } catch {
             throw error;
           }
@@ -756,13 +786,13 @@ async function syncOne(
 
       if (plan.kind === 'complete-and-refresh') {
         await completeRuntimeCandidate(store, plan.destination, desired);
-        views = await runtimeViews(store, stageId, learnerKey);
+        views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
         continue retryLoop;
       }
 
       if (plan.kind === 'start-generation') {
         await createOrGetRuntimeSession(store, plan.init);
-        views = await runtimeViews(store, stageId, learnerKey);
+        views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
         continue retryLoop;
       }
 
@@ -804,7 +834,7 @@ async function syncOne(
             }
             if (latestFolded.state) {
               if (deterministic) throw chatSyncValidationError(desired.id, error);
-              views = await runtimeViews(store, stageId, learnerKey);
+              views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
               backoffBeforeAttempt = true;
               continue retryLoop;
             }
@@ -814,17 +844,17 @@ async function syncOne(
               throw error;
             }
             if (deterministic) throw chatSyncValidationError(desired.id, error);
-            views = await runtimeViews(store, stageId, learnerKey);
+            views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
             backoffBeforeAttempt = true;
             continue retryLoop;
           }
           if (deterministic) throw chatSyncValidationError(desired.id, error);
-          views = await runtimeViews(store, stageId, learnerKey);
+          views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
           backoffBeforeAttempt = true;
           continue retryLoop;
         }
         if (deterministic) throw chatSyncValidationError(desired.id, error);
-        views = await runtimeViews(store, stageId, learnerKey);
+        views = await refreshRuntimeViews(store, stageId, learnerKey, desired.id, views);
         backoffBeforeAttempt = true;
         continue retryLoop;
       }
@@ -973,8 +1003,11 @@ async function loadRuntimeSessions(
   store: RuntimeStore,
   stageId: string,
   learnerKey: string,
+  existingViews?: ChatRuntimeView[],
 ): Promise<ChatSession[]> {
-  const views = await runtimeViews(store, stageId, learnerKey);
+  // Callers that already read this partition hand the views in: a second full
+  // read of every session and every record cannot change what they return.
+  const views = existingViews ?? (await runtimeViews(store, stageId, learnerKey));
   const deletedChatSessionIds = new Set(deletionMarkersByChatId(views, stageId).keys());
   const restoreMarker = currentRestoreMarker(views, stageId);
   const supersededRuntimeSessionIds = new Set(
@@ -1216,7 +1249,12 @@ export async function loadChatSessions(
         }
       }
       if (legacy.length === 0) {
-        const loaded = await loadRuntimeSessions(resolved.store, stageId, resolved.learnerKey);
+        const loaded = await loadRuntimeSessions(
+          resolved.store,
+          stageId,
+          resolved.learnerKey,
+          beforeLoad,
+        );
         runtimeReadSucceeded = true;
         if (options.observe !== false) {
           rememberObservedIds(
