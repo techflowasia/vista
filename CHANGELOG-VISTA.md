@@ -2,6 +2,41 @@
 
 บันทึกการเปลี่ยนแปลงของ image `ghcr.io/techflowasia/vista-app` แต่ละเวอร์ชัน (เลขเวอร์ชันมาจาก `vista.package.json`) การเปลี่ยนแปลงจาก OpenMAIC upstream ดูรายละเอียดใน [CHANGELOG.md](CHANGELOG.md)
 
+## [1.0.5] - 2026-12-18
+
+Build จาก `develop` ที่ `a1abe716` (บวก commit release นี้ที่แก้แค่เลขเวอร์ชันและ changelog) บน OpenMAIC upstream **v1.6.1** — รวม [1.4.2](CHANGELOG.md#142---2026-11-09), [1.5.0](CHANGELOG.md#150---2026-11-24) (รวม rc.1–rc.3), [1.6.0](CHANGELOG.md#160---2026-12-02) และ [1.6.1](CHANGELOG.md#161---2026-12-04) พร้อม sync เข้า develop ครบทุก phase (PR #20–#32)
+
+### Upstream
+
+- **Home ใหม่ (workbench)**: หน้าแรกคือ workspace — บทสนทนากับตัวอย่างคอร์สด้านข้าง, rail ไม่มี top bar, My courses (โฟลเดอร์ pin thumbnails), knowledge base และสถานะบทสนทนาแบบเห็นทันที เปิดด้วย `NEXT_PUBLIC_WORKBENCH_ENABLED` (ปิดอยู่เป็นค่าเริ่มต้น) (#2094)
+- **Undo ระดับคอร์ส**: undo/redo หนึ่งเส้นต่อคอร์ส ครอบคลุมการแก้ไข manual, เพิ่ม/ลบ/สลับหน้า, narration, ชื่อเรื่อง และ agent run พร้อมปุ่มใน header และ Cmd/Ctrl+Z (#2159)
+- **Agent runtime**: compaction บทสนทนายาวเป็นค่าเริ่มต้นเมื่อใกล้ถึง context window, shutdown แบบ graceful ให้ session ทำงานปัจจุบันจบก่อน handoff (`OPENMAIC_AGENT_RUNTIME_STOP_TIMEOUT_MS`), และ `fetch_url` tool สำหรับอ่านเว็บ (#2324, #2332, #2340)
+- **PBL v3**: tutor companion พร้อม explanation boards, Java application preview, และ fix หลายรายการ (#2382, #2188)
+- **Video export**: export queue ใน PostgreSQL ผ่าน `RENDER_DURABLE_QUEUE` (ปิดอยู่) และ export dialog แสดงลำดับคิว (#2410, #2381)
+- **Provider configuration ใหม่ (breaking)**: env variables แบบเก่า (`DEFAULT_MODEL`, `<PREFIX>_API_KEY/_BASE_URL/_MODELS`, `server-providers.yml`) ถูกยกเลิกแล้ว — Vista ย้ายไปใช้ `vista.openmaic.yml` (#2423, PR #25)
+- **Slides**: in-app canvas เก่าถูกเอาออกแล้ว การ playback และ editor ใช้ `@openmaic/renderer` และ `@openmaic/editor` เสมอ (#2442)
+- **โมเดล**: ตัด image/video models ที่ปิดบริการออกจาก built-in catalog; Seedance และ Kling ตรวจ options รายโมเดลก่อนเรียก (#2461, #2459, #2480)
+- **Workbench**: file attachments พร้อม thumbnail, paste/drag-and-drop, และ recovery เมื่อชน context limit (#2454, #2363)
+- **Classroom**: layout มือถือทั้ง portrait และ landscape, closing card แทน completion page, interactive pages ย่อพอดี pane (#2313, #2094)
+- **เอกสาร**: MinerU chunked parsing สำหรับ PDF ยาว, chapter tree, DeepSeek TTS/ASR/OCR และ MiniCPM-OCR (#2269, #2259, #2236)
+
+### Changed
+
+- **Vista ย้าย model config ไป `vista.openmaic.yml`**: compose files mount ไฟล์และตั้ง `OPENMAIC_CONFIG=/app/vista.openmaic.yml` secrets ยังอยู่ใน `.env.local` ผ่าน `${VAR}` — ทุกตัวแปรที่ไฟล์อ้างถึงต้อง set ไม่งั้น server จะ fail ตอน startup (PR #29)
+- เพิ่ม `scripts/vista-check-model-env.mjs` ตรวจ env ของ server เทียบกับ `vista.openmaic.yml` (read-only) (PR #26)
+- Merge conflict กับโค้ด Vista แก้โดยเก็บทั้งสองฝั่ง: provider registry ของ Vista, generation observability (`attempts`) ใน `lib/ai/llm.ts`, การขอ access code ใน `use-generation-run.ts`, และ `syncSessions` ใน `lib/utils/chat-storage.ts` (PR #20–#32)
+- เพิ่ม sync tooling: `scripts/check-upstream-sync.sh` และนโยบาย sync ใน `vista.upstream-merge.spec.md` (PR #20, #23, #25)
+
+### Deploy notes
+
+- **`vista.openmaic.yml` จำเป็นต้อง mount และ env ครบ 12 ตัวแปร** (`OPENAI_API_KEY/BASE_URL`, `OPENROUTER_API_KEY/BASE_URL`, `TTS_OPENROUTER_API_KEY/BASE_URL`, `IMAGE_OPENROUTER_API_KEY/BASE_URL`, `VIDEO_OPENROUTER_API_KEY/BASE_URL`, `WEB_SEARCH_CLAUDE_API_KEY/BASE_URL`) ไม่งั้น server จะ fail ตอน startup — compose files ของ Vista mount ให้อยู่แล้ว ตรวจด้วย `scripts/vista-check-model-env.mjs` บน server ก่อน deploy (บรรทัดสุดท้ายควรเป็น `RESULT: matches vista.openmaic.yml`)
+- **Asset migration v5 (`prefixed_bytes`)**: สร้างตารางใหม่ `asset_prefixed_bytes` (additive, `CREATE TABLE IF NOT EXISTS`) รันเองทุกครั้งที่ persistence เปิดใช้ — ไม่มีผลกับข้อมูลเดิม
+- **Agent-session migration v4 (`open_question_seq`)**: เพิ่ม nullable column `open_question_seq` บน `agent_sessions` — รันเฉพาะเมื่อเปิด agent runtime (`OPENMAIC_AGENT_RUNTIME_ENABLED=true` + `DATABASE_URL`) ซึ่ง Vista ไม่ได้ตั้งไว้ ค่าเริ่มต้นจึงไม่รัน migration นี้
+- **Migration ทั้งสองเป็น one-way**: หลังรันแล้ว 1.0.4 จะไม่ยอม start กับฐานข้อมูลนี้ (`SchemaVersionAheadError`) ถ้าต้อง rollback ให้ restore ฐานข้อมูล ไม่ใช่แค่สลับ image กลับ
+- **Stop every 1.0.4 instance ก่อน start 1.0.5** อย่ารันสองเวอร์ชันพร้อมกัน
+- Workbench ปิดอยู่เป็นค่าเริ่มต้น (`NEXT_PUBLIC_WORKBENCH_ENABLED` ไม่ถูก set ใน build args) ถ้าจะเปิดต้อง rebuild image
+- `RENDER_DURABLE_QUEUE` ปิดอยู่ ค่าเดิมยังใช้ได้
+
 ## [1.0.4] - 2026-11-09
 
 Build จาก `develop` ที่ `e1e1c641` (บวก commit release นี้ที่แก้แค่เลขเวอร์ชันและ changelog) บน OpenMAIC upstream **v1.4.1** พร้อม fix หลัง 1.4.1 จนถึง #2213
